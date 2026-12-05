@@ -12,7 +12,9 @@ Base: `http://192.0.0.47:8089`
 
 ## GET /v1/estado
 
-`200` `{"hora_servidor": "2026-12-05 14:03:11", "version_api": "1"}`
+`200` `{"hora_servidor": "2026-12-05 14:03:11", "version_api": "1", "maestros_version": 3}`
+
+`maestros_version` es un entero que sube con cada cambio en los maestros. El cliente lo compara con el que tiene y solo descarga `/v1/maestros` si es distinto.
 
 ## POST /v1/bloques
 
@@ -75,9 +77,14 @@ Cuerpo: bytes del PDF con `Content-Type: application/pdf`. Maximo 5 MB.
 
 Volver a subir el mismo `uid` sobrescribe el PDF.
 
-## GET /v1/maestros (no se usa en esta entrega)
+## GET /v1/maestros
 
-`200` `{"version": 1, "productos": [...], "empaques": [...], "formatos": [...], "calidades": [...], "calibres": [...]}`
+`200` `{"version": 3, "productos": [{"nombre": "ACACIA", "formato": "48X48", "codigo": "E672351B29"}], "empaques": [{"codigo": "BA", "mtx_caja": 2.3, "metros_x_pal": 110.4, "cajas_por_paleta": 48}], "formatos": ["36X36", "36X48", "36X72", "48X48"], "calidades": ["A", "B", "C", "D"], "calibres": ["A", "B", "C"]}`
+
+- `version` es la misma que `maestros_version` de `/v1/estado`.
+- `formato` del producto es el formato por defecto; el operario puede cambiarlo al generar.
+- El cliente descarta la respuesta y conserva sus maestros si hay productos sin nombre o sin codigo, formatos inexistentes, nombres o codigos repetidos, o listas vacias.
+- El cliente la descarga al arrancar y despues solo cuando el operario lleva 120 s sin actividad.
 
 ## Supuestos a confirmar
 

@@ -117,3 +117,10 @@ Pendiente, en este orden:
 - Sumatra confirma envio a la cola, no que la impresora haya impreso.
 - Si la PC pierde su base local con numeros sin reportar, quedan huecos.
 - Verificar pywin32/PyInstaller con Python 3.4 en XP antes de seguir con la interfaz.
+
+## Decisiones (sesion de maestros)
+- Reloj mal (desfase > 300 s): el cliente AVISA, no bloquea. Los operarios reportan a Sistemas para corregir la hora a mano. resumen()["reloj_mal"].
+- Maestros: base local (meta "maestros") con prioridad sobre maestros_default.py. /v1/estado trae maestros_version; se descargan al arrancar y luego solo con 120 s de inactividad. Maestros invalidos se descartan.
+- Productos con codigo provisional: "-" (E000000X00, ejemplo), TUY CAICO, TUY DARK, YARE DARK, MURETTO NERO, MURETTO GRIGIO, VERONA ARENA, TUY BIANCO (E00000001 a E00000007). Sistemas aun no define el codigo real. PRUEBA se mantiene.
+- Formato: se autocompleta segun el producto pero el operario puede cambiarlo.
+- Interfaz: tras imprimir, el formulario conserva los valores. Disenada para 800x600 y adaptable (grid con pesos), fuentes grandes.

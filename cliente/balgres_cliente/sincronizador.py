@@ -1,36 +1,46 @@
 # -*- coding: utf-8 -*-
 """Sincronizacion en segundo plano. Nunca bloquea la generacion de etiquetas.
 
-Cada ciclo: reloj -> bloque de numeros -> etiquetas -> PDFs.
+Cada ciclo: reloj -> maestros -> bloque de numeros -> etiquetas -> PDFs.
 Sin red: espera y reintenta con espera creciente (30 s, maximo 5 min).
+Los maestros se bajan al arrancar y, despues, solo si el operario esta ocioso.
 """
 
 import json
 import logging
 import os
 import threading
+import time
 import uuid
 from datetime import datetime
 
 from .api import Conflicto, ErrorRed, ErrorServidor
+from .maestros import ErrorMaestros, Maestros, META_MAESTROS
 
 LOG = logging.getLogger("balgres.sync")
 ESPERA_BASE = 30
 ESPERA_MAX = 300
 DESFASE_MAX = 300
+OCIOSO_SEG = 120
 META_SOLICITUD = "solicitud_bloque"
 
 
 class Sincronizador(object):
-    def __init__(self, almacen, api, estacion, tamano, umbral, espera=ESPERA_BASE):
+    def __init__(self, almacen, api, estacion, tamano, umbral, espera=ESPERA_BASE,
+                 ocioso=OCIOSO_SEG):
         self.almacen = almacen
         self.api = api
         self.estacion = estacion
         self.tamano = tamano
         self.umbral = umbral
         self.espera = espera
+        self.ocioso = ocioso
         self.conectado = False
         self.desfase = None
+        self.maestros_nuevos = False
+        self._arranque = True
+        self._ultima_actividad = time.time()
+        self._maestros_rechazada = None
         self._fallos = 0
         self._parar = threading.Event()
         self._despertar = threading.Event()
@@ -49,6 +59,16 @@ class Sincronizador(object):
     def despertar(self):
         """Pide un ciclo inmediato, por ejemplo tras generar una etiqueta."""
         self._despertar.set()
+
+    def marcar_actividad(self):
+        """La interfaz lo llama cuando el operario toca algo."""
+        self._ultima_actividad = time.time()
+
+    def tomar_maestros_nuevos(self):
+        """True una sola vez por cada cambio de maestros descargado."""
+        nuevos = self.maestros_nuevos
+        self.maestros_nuevos = False
+        return nuevos
 
     def resumen(self):
         return {
@@ -77,7 +97,8 @@ class Sincronizador(object):
     # ---------- ciclo ----------
     def ciclo(self):
         try:
-            self._consultar_reloj()
+            estado = self._consultar_reloj()
+            self._revisar_maestros(estado)
             self._asegurar_bloque()
             self._enviar_pendientes()
         except ErrorRed:
@@ -91,6 +112,39 @@ class Sincronizador(object):
         self.desfase = (datetime.now() - hora).total_seconds()
         if abs(self.desfase) > DESFASE_MAX:
             LOG.warning("Reloj de la PC desfasado %.0f s respecto del servidor", self.desfase)
+        return r
+
+    def _ocioso(self):
+        return time.time() - self._ultima_actividad >= self.ocioso
+
+    def _revisar_maestros(self, estado):
+        remota = estado.get("maestros_version")
+        if remota is None:
+            return
+        cache = self.almacen.leer_meta(META_MAESTROS)
+        local = cache.get("version", 0) if cache else 0
+        if remota == local:
+            self._arranque = False
+            return
+        if remota == self._maestros_rechazada:
+            return
+        if not (self._arranque or self._ocioso()):
+            return
+        try:
+            datos = self.api.maestros()
+        except ErrorServidor as e:
+            LOG.warning("No se pudieron bajar los maestros: %s", e)
+            return
+        try:
+            Maestros.desde_dict(datos)
+        except ErrorMaestros as e:
+            LOG.error("Maestros version %s rechazados: %s", remota, e)
+            self._maestros_rechazada = remota
+            return
+        self.almacen.guardar_meta(META_MAESTROS, datos)
+        self.maestros_nuevos = True
+        self._arranque = False
+        LOG.info("Maestros actualizados a la version %s", datos["version"])
 
     def _asegurar_bloque(self):
         if self.almacen.disponibles() >= self.umbral:

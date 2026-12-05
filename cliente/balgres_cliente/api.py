@@ -79,3 +79,6 @@ class ClienteApi(object):
         with open(ruta_pdf, "rb") as f:
             datos = f.read()
         return self._llamar("PUT", "/v1/etiquetas/{}/pdf".format(uid), datos, TIPO_PDF)
+
+    def maestros(self):
+        return self._llamar("GET", "/v1/maestros")
