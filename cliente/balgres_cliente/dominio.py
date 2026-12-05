@@ -15,7 +15,6 @@ CAJAS_MIN = 1
 CAJAS_MAX = 500
 SELECCIONADORAS = ("15", "16")
 TURNOS = ("1", "2")
-RAYA = "_________________"
 
 
 class ErrorValidacion(Exception):
@@ -130,28 +129,27 @@ class Etiqueta(object):
             "fecha": self.fecha_etiqueta,
             "seleccionadora": self.seleccionadora,
             "turno": self.turno,
-            "empaletador": RAYA,
-            "supervisor": RAYA,
-            "observaciones": RAYA,
             "codigo": self.codigo_barras,
         }
         valores = {}
         for clave, valor in base.items():
             valores[clave + "_1"] = valor
-            valores[clave + "_2"] = valor
+            if clave not in CAMPOS_UNICOS:
+                valores[clave + "_2"] = valor
         return valores
 
 
 # Controles que la plantilla DEBE tener. Si falta alguno, no se genera la
 # etiqueta (antes se imprimia en blanco sin avisar).
-CAMPOS_OBLIGATORIOS = ("secuencia", "producto", "formato", "empaque", "calidad",
-                       "tono", "calibre", "num_cajas", "fecha", "codigo")
-CAMPOS_OPCIONALES = ("seleccionadora", "turno", "empaletador", "supervisor",
-                     "observaciones")
+# Campos que aparecen en ambas etiquetas (_1 y _2).
+CAMPOS_DOBLES = ("secuencia", "producto", "formato", "empaque", "calidad",
+                 "tono", "calibre", "num_cajas", "fecha", "codigo", "turno")
+# Campos que aparecen una sola vez en la plantilla (solo _1).
+CAMPOS_UNICOS = ("seleccionadora",)
 
 
-def titulos_controles(solo_obligatorios=False):
-    campos = CAMPOS_OBLIGATORIOS
-    if not solo_obligatorios:
-        campos = campos + CAMPOS_OPCIONALES
-    return tuple(c + sufijo for c in campos for sufijo in ("_1", "_2"))
+def titulos_controles():
+    """Titulos que la plantilla debe tener."""
+    dobles = tuple(c + s for c in CAMPOS_DOBLES for s in ("_1", "_2"))
+    unicos = tuple(c + "_1" for c in CAMPOS_UNICOS)
+    return dobles + unicos
