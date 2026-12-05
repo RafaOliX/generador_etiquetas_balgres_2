@@ -90,7 +90,7 @@ class TestServicio(unittest.TestCase):
 
     def test_obligatorios_estan_en_valores_word(self):
         v = etiqueta().valores_word(1)
-        self.assertTrue(set(titulos_controles(False)) <= set(v))
+        self.assertTrue(set(titulos_controles()) <= set(v))
 
 
 if __name__ == "__main__":

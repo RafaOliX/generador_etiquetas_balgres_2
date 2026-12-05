@@ -148,8 +148,9 @@ CAMPOS_DOBLES = ("secuencia", "producto", "formato", "empaque", "calidad",
 CAMPOS_UNICOS = ("seleccionadora",)
 
 
-def titulos_controles():
-    """Titulos que la plantilla debe tener."""
+def titulos_controles(solo_obligatorios=True):
+    """Titulos que la plantilla debe tener. Hoy no hay campos opcionales,
+    por eso ambos valores devuelven la misma lista."""
     dobles = tuple(c + s for c in CAMPOS_DOBLES for s in ("_1", "_2"))
     unicos = tuple(c + "_1" for c in CAMPOS_UNICOS)
     return dobles + unicos

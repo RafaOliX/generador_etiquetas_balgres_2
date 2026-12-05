@@ -73,7 +73,7 @@ class GeneradorWord(object):
                 pass
 
             encontrados = self._llenar(doc, valores)
-            faltan = [t for t in titulos_controles(True) if t not in encontrados]
+            faltan = [t for t in titulos_controles() if t not in encontrados]
             if faltan:
                 raise ErrorPlantilla("La plantilla no tiene los controles: {}".format(
                     ", ".join(faltan)))
