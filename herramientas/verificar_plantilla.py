@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
-"""Lista los titulos de los content controls de un .docx y los compara con los
-que el cliente necesita. No requiere Word. Uso:
+"""Verifica los titulos de los content controls de un .docx sin requerir Word.
 
     python3 herramientas/verificar_plantilla.py cliente/plantilla_etiqueta.docx
+
+Sale con codigo 1 si faltan titulos o si hay titulos repetidos o sobrantes.
 """
 
 import os
@@ -32,18 +33,15 @@ def titulos_en(ruta_docx):
 
 def main(ruta):
     enc = titulos_en(ruta)
-    obligatorios = set(titulos_controles(True))
-    todos = set(titulos_controles(False))
-    print("Controles encontrados: {}".format(sum(enc.values())))
-    faltan = sorted(obligatorios - set(enc))
-    opc = sorted((todos - obligatorios) - set(enc))
-    sobran = sorted(set(enc) - todos)
+    requeridos = set(titulos_controles())
+    faltan = sorted(requeridos - set(enc))
+    sobran = sorted(set(enc) - requeridos)
     dup = sorted(t for t, n in enc.items() if n > 1)
-    print("FALTAN obligatorios:", faltan or "ninguno")
-    print("Faltan opcionales  :", opc or "ninguno")
-    print("Titulos no usados  :", sobran or "ninguno")
-    print("Titulos repetidos  :", dup or "ninguno")
-    return 1 if faltan else 0
+    print("Controles encontrados: {}".format(sum(enc.values())))
+    print("FALTAN:", faltan or "ninguno")
+    print("Titulos no usados:", sobran or "ninguno")
+    print("Titulos repetidos:", dup or "ninguno")
+    return 1 if (faltan or sobran or dup) else 0
 
 
 if __name__ == "__main__":
