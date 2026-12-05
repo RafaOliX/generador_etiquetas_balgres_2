@@ -93,27 +93,22 @@ al momento del corte).
 ## Estado actual del repositorio
 Hecho (19 pruebas pasan en Python moderno; Word e impresion NO probados, requieren XP):
 - cliente/balgres_cliente/config.py     config.ini junto al ejecutable
-- cliente/balgres_cliente/dominio.py    reglas, metraje, codigo de barras, valores de Word
+- cliente/balgres_cliente/dominio.py    reglas, metraje, codigo de barras, titulos de plantilla
 - cliente/balgres_cliente/almacen.py    SQLite local: numeros, cola de etiquetas, maestros
-- cliente/balgres_cliente/errores.py, logs.py
 - cliente/balgres_cliente/word.py       DispatchEx, llena controles, SaveAs PDF (17)
 - cliente/balgres_cliente/impresion.py  SumatraPDF -print-to-default / -print-to
 - cliente/balgres_cliente/servicio.py   numero -> registro -> PDF -> imprimir -> estado
-- herramientas/verificar_plantilla.py   compara titulos de controles del .docx
+- herramientas/verificar_plantilla.py   falla si faltan, sobran o se repiten titulos
 - herramientas/sembrar_bloque.py        solo desarrollo
-- cliente/tests/                        test_nucleo.py, test_servicio.py
+- Plantilla: seleccionadora_1 (unica), turno_1/_2, resto de campos en _1 y _2.
+  Sin empaletador, supervisor ni observaciones.
 
 Pendiente, en este orden:
-1. Confirmar puerto, RAM/CPU de la PC XP, plantilla de produccion (md5sum de las 4
-   copias) y salida de verificar_plantilla.py.
-2. compartido/contrato_api.md, cliente/balgres_cliente/api.py (urllib, timeout 3 s) y
-   sincronizador.py (hilo liviano, reintentos, bloques, subida de PDF).
-3. Interfaz Tkinter (indicador CONECTADO / SIN CONEXION / pendientes: N, formulario,
-   boton GENERAR, aviso claro de etiqueta anulada), sin botones muertos ni pantallas de
-   mantenimiento. Generacion en hilo aparte (Word tarda segundos).
+1. api.py (cliente HTTP, timeout 3 s) y compartido/contrato_api.md.
+2. sincronizador.py (hilo liviano, reintentos, bloques, subida de PDF).
+3. Interfaz Tkinter (CONECTADO / SIN CONEXION / pendientes: N, GENERAR, aviso de anulada).
 4. Servidor FastAPI + Dockerfile (contenedor Windows) + script de migracion.
-5. Build PyInstaller y prueba en VM con Windows XP (pywin32 compatible con 3.4,
-   fuentes de codigo de barras CODE3X / IDAutomation Code39 instaladas en la PC).
+5. Build PyInstaller y prueba en VM con Windows XP.
 6. Corte en produccion con la PC detenida; archivar el repo viejo.
 
 ## Riesgos abiertos
