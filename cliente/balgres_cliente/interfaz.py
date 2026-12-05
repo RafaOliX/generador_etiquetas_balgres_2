@@ -4,6 +4,7 @@ mantenimiento ni botones que no hagan nada.
 
 - Word e impresion corren en un hilo aparte: la interfaz nunca se congela.
 - Tras imprimir, el formulario conserva los valores.
+- Seleccionadora y turno se preguntan en cada GENERAR.
 - La red solo se muestra (CONECTADO / SIN CONEXION); nunca bloquea GENERAR.
 - Hora de la PC mal: solo avisa.
 """
@@ -109,18 +110,18 @@ class App(object):
         b.pack(side=tk.LEFT, padx=2)
         return b
 
-    def _marco(self, padre, fila, texto):
-        self._etiqueta(padre, texto).grid(row=fila, column=0, padx=10, sticky="w")
-        marco = tk.Frame(padre, bg=BLANCO)
-        marco.grid(row=fila, column=1, columnspan=3, sticky="w")
-        return marco
+    def _combo(self, padre, variable, ancho, comando):
+        c = ttk.Combobox(padre, textvariable=variable, state="readonly",
+                         font=F_CAMPO, width=ancho, height=12)
+        c.bind("<<ComboboxSelected>>", comando)
+        return c
 
     def _crear_formulario(self):
         f = tk.Frame(self.root, bg=BLANCO, bd=2, relief=tk.GROOVE)
         f.grid(row=2, column=0, sticky="nsew", padx=10, pady=6)
         f.columnconfigure(1, weight=1)
         f.columnconfigure(3, weight=1)
-        for fila in range(7):
+        for fila in range(5):
             f.rowconfigure(fila, weight=1)
 
         self.v_producto = tk.StringVar()
@@ -128,8 +129,6 @@ class App(object):
         self.v_empaque = tk.StringVar()
         self.v_calidad = tk.StringVar()
         self.v_calibre = tk.StringVar()
-        self.v_selec = tk.StringVar()
-        self.v_turno = tk.StringVar()
         self.v_tono = tk.StringVar()
         self.v_cajas = tk.StringVar()
 
@@ -139,29 +138,36 @@ class App(object):
         self.cmb_producto.grid(row=0, column=1, columnspan=3, padx=10, sticky="ew")
         self.cmb_producto.bind("<<ComboboxSelected>>", self._al_producto)
 
-        self.marco_formato = self._marco(f, 1, "FORMATO")
-        self.marco_empaque = self._marco(f, 2, "EMPAQUE")
-        self.marco_calidad = self._marco(f, 3, "CALIDAD")
+        self._etiqueta(f, "FORMATO").grid(row=1, column=0, padx=10, sticky="w")
+        self.cmb_formato = self._combo(f, self.v_formato, 9, self._al_formato)
+        self.cmb_formato.grid(row=1, column=1, padx=10, sticky="w")
+        self._etiqueta(f, "EMPAQUE").grid(row=1, column=2, padx=10, sticky="w")
+        self.cmb_empaque = self._combo(f, self.v_empaque, 9, self._al_empaque)
+        self.cmb_empaque.grid(row=1, column=3, padx=10, sticky="w")
 
-        self._etiqueta(f, "TONO").grid(row=4, column=0, padx=10, sticky="w")
+        self._etiqueta(f, "CALIDAD").grid(row=2, column=0, padx=10, sticky="w")
+        self.marco_calidad = tk.Frame(f, bg=BLANCO)
+        self.marco_calidad.grid(row=2, column=1, columnspan=3, sticky="w")
+
+        self._etiqueta(f, "TONO").grid(row=3, column=0, padx=10, sticky="w")
         t = tk.Frame(f, bg=BLANCO)
-        t.grid(row=4, column=1, sticky="w")
+        t.grid(row=3, column=1, sticky="w")
         self.btn_tono_menos = self._boton_paso(t, "-", lambda: self._cambiar_tono(-1))
         tk.Label(t, textvariable=self.v_tono, font=F_GRANDE, width=4,
                  bg=BLANCO).pack(side=tk.LEFT)
         self.btn_tono_mas = self._boton_paso(t, "+", lambda: self._cambiar_tono(1))
 
-        self._etiqueta(f, "CALIBRE").grid(row=4, column=2, padx=10, sticky="w")
+        self._etiqueta(f, "CALIBRE").grid(row=3, column=2, padx=10, sticky="w")
         c = tk.Frame(f, bg=BLANCO)
-        c.grid(row=4, column=3, sticky="w")
-        self.marco_calibre = tk.Frame(c, bg=BLANCO)
-        self.marco_calibre.pack(side=tk.LEFT)
+        c.grid(row=3, column=3, sticky="w", padx=10)
+        self.cmb_calibre = self._combo(c, self.v_calibre, 5, self._al_calibre)
+        self.cmb_calibre.pack(side=tk.LEFT)
         self.lbl_nota = tk.Label(c, text="", font=("Arial", 10), fg=GRIS, bg=BLANCO)
         self.lbl_nota.pack(side=tk.LEFT, padx=6)
 
-        self._etiqueta(f, "CAJAS").grid(row=5, column=0, padx=10, sticky="w")
+        self._etiqueta(f, "CAJAS").grid(row=4, column=0, padx=10, sticky="w")
         k = tk.Frame(f, bg=BLANCO)
-        k.grid(row=5, column=1, sticky="w")
+        k.grid(row=4, column=1, sticky="w")
         self._boton_paso(k, "-", lambda: self._cambiar_cajas(-1))
         vcmd = (self.root.register(self._validar_cajas), "%P")
         self.ent_cajas = tk.Entry(k, textvariable=self.v_cajas, width=5, font=F_GRANDE,
@@ -171,14 +177,7 @@ class App(object):
         self._boton_paso(k, "+", lambda: self._cambiar_cajas(1))
         self.lbl_metraje = tk.Label(f, text="", font=F_MENSAJE, fg="#1f4e9c",
                                     bg=BLANCO, anchor="w")
-        self.lbl_metraje.grid(row=5, column=2, columnspan=2, padx=10, sticky="w")
-
-        self._etiqueta(f, "SELECCIONADORA").grid(row=6, column=0, padx=10, sticky="w")
-        self.marco_selec = tk.Frame(f, bg=BLANCO)
-        self.marco_selec.grid(row=6, column=1, sticky="w")
-        self._etiqueta(f, "TURNO").grid(row=6, column=2, padx=10, sticky="w")
-        self.marco_turno = tk.Frame(f, bg=BLANCO)
-        self.marco_turno.grid(row=6, column=3, sticky="w")
+        self.lbl_metraje.grid(row=4, column=2, columnspan=2, padx=10, sticky="w")
 
     def _crear_pie(self):
         self.btn_generar = tk.Button(self.root, text=TEXTO_GENERAR, command=self._generar,
@@ -190,28 +189,19 @@ class App(object):
         self.lbl_msg.grid(row=4, column=0, sticky="ew", padx=10, pady=(4, 8))
         self.root.bind("<Configure>", self._al_redimensionar)
 
-    def _llenar_radios(self, marco, var, valores, comando, ancho):
-        for w in marco.winfo_children():
-            w.destroy()
-        for v in valores:
-            tk.Radiobutton(marco, text=v, value=v, variable=var, command=comando,
-                           indicatoron=0, width=ancho, font=F_CAMPO, bg=BOTON,
-                           selectcolor=SELECCION, pady=4).pack(side=tk.LEFT, padx=3)
-
     def _cargar_listas(self):
         m = self.estado.maestros
         self.cmb_producto.config(values=m.nombres_productos())
-        self._llenar_radios(self.marco_formato, self.v_formato, m.formatos,
-                            self._al_formato, 7)
-        self._llenar_radios(self.marco_empaque, self.v_empaque, sorted(m.empaques),
-                            self._al_empaque, 7)
-        self._llenar_radios(self.marco_calidad, self.v_calidad, m.calidades,
-                            self._al_calidad, 5)
-        self._llenar_radios(self.marco_calibre, self.v_calibre, m.calibres,
-                            self._al_calibre, 4)
-        self._llenar_radios(self.marco_selec, self.v_selec, SELECCIONADORAS,
-                            self._al_selec, 5)
-        self._llenar_radios(self.marco_turno, self.v_turno, TURNOS, self._al_turno, 5)
+        self.cmb_formato.config(values=list(m.formatos))
+        self.cmb_empaque.config(values=sorted(m.empaques))
+        self.cmb_calibre.config(values=list(m.calibres))
+        for w in self.marco_calidad.winfo_children():
+            w.destroy()
+        for v in m.calidades:
+            tk.Radiobutton(self.marco_calidad, text=v, value=v, variable=self.v_calidad,
+                           command=self._al_calidad, indicatoron=0, width=5,
+                           font=F_CAMPO, bg=BOTON, selectcolor=SELECCION,
+                           pady=4).pack(side=tk.LEFT, padx=3)
 
     # ---------- refresco desde el estado ----------
     def _refrescar_formulario(self):
@@ -220,8 +210,6 @@ class App(object):
         self.v_formato.set(e.formato)
         self.v_empaque.set(e.empaque)
         self.v_calidad.set(e.calidad)
-        self.v_selec.set(e.seleccionadora)
-        self.v_turno.set(e.turno)
         self.v_cajas.set(str(e.num_cajas))
         self._refrescar_calidad()
         self._refrescar_metraje()
@@ -231,11 +219,9 @@ class App(object):
         fijo = e.tono_fijo
         self.v_tono.set(str(e.tono))
         self.v_calibre.set(e.calibre)
-        modo = tk.DISABLED if fijo else tk.NORMAL
-        self.btn_tono_menos.config(state=modo)
-        self.btn_tono_mas.config(state=modo)
-        for w in self.marco_calibre.winfo_children():
-            w.config(state=modo)
+        self.btn_tono_menos.config(state=tk.DISABLED if fijo else tk.NORMAL)
+        self.btn_tono_mas.config(state=tk.DISABLED if fijo else tk.NORMAL)
+        self.cmb_calibre.config(state="disabled" if fijo else "readonly")
         self.lbl_nota.config(text="no aplica" if fijo else "")
 
     def _refrescar_metraje(self):
@@ -249,10 +235,10 @@ class App(object):
         self.estado.elegir_producto(self.v_producto.get())
         self.v_formato.set(self.estado.formato)
 
-    def _al_formato(self):
+    def _al_formato(self, evento=None):
         self.estado.formato = self.v_formato.get()
 
-    def _al_empaque(self):
+    def _al_empaque(self, evento=None):
         self.estado.empaque = self.v_empaque.get()
         self._refrescar_metraje()
 
@@ -260,14 +246,8 @@ class App(object):
         self.estado.elegir_calidad(self.v_calidad.get())
         self._refrescar_calidad()
 
-    def _al_calibre(self):
+    def _al_calibre(self, evento=None):
         self.estado.elegir_calibre(self.v_calibre.get())
-
-    def _al_selec(self):
-        self.estado.seleccionadora = self.v_selec.get()
-
-    def _al_turno(self):
-        self.estado.turno = self.v_turno.get()
 
     def _al_cajas(self, evento=None):
         self.estado.poner_cajas(self.v_cajas.get())
@@ -291,15 +271,64 @@ class App(object):
         if evento.widget is self.root:
             self.lbl_msg.config(wraplength=max(evento.width - 40, 200))
 
-    # ---------- mensajes ----------
+    # ---------- mensajes y preguntas ----------
     def _mostrar(self, texto, fondo):
         self.lbl_msg.config(text=texto, bg=fondo, fg=AZUL if fondo == FONDO else "white")
+
+    def _preguntar(self, titulo, pregunta, opciones):
+        """Ventana con botones grandes. opciones: lista de (valor, texto).
+        Devuelve el valor elegido o None si el operario cierra o pulsa Esc."""
+        resultado = []
+        v = tk.Toplevel(self.root)
+        v.title(titulo)
+        v.configure(bg=FONDO)
+        v.transient(self.root)
+        v.resizable(False, False)
+        tk.Label(v, text=pregunta, font=F_MENSAJE, bg=FONDO, fg=AZUL,
+                 padx=30, pady=20).pack()
+        marco = tk.Frame(v, bg=FONDO)
+        marco.pack(padx=20, pady=(0, 20))
+
+        def elegir(valor):
+            resultado.append(valor)
+            v.destroy()
+
+        for valor, texto in opciones:
+            tk.Button(marco, text=texto, width=10, font=F_GRANDE, bg="#3498db",
+                      fg="white", command=lambda x=valor: elegir(x),
+                      pady=8).pack(side=tk.LEFT, padx=12)
+        v.bind("<Escape>", lambda e: v.destroy())
+        v.update_idletasks()
+        x = (v.winfo_screenwidth() - v.winfo_reqwidth()) // 2
+        y = (v.winfo_screenheight() - v.winfo_reqheight()) // 2
+        v.geometry("+{}+{}".format(x, y))
+        v.grab_set()
+        v.focus_set()
+        self.root.wait_window(v)
+        return resultado[0] if resultado else None
 
     # ---------- generacion ----------
     def _generar(self):
         if self._generando:
             return
         self.estado.poner_cajas(self.v_cajas.get())
+        try:
+            self.estado.validar_previo()
+        except ErrorValidacion as e:
+            self._mostrar("\n".join(str(e).split("\n")[:4]), ROJO)
+            return
+        selec = self._preguntar("Seleccionadora", "Seleccione la SELECCIONADORA",
+                                [(s, s) for s in SELECCIONADORAS])
+        if selec is None:
+            self._mostrar("Cancelado. No se uso ningun numero.", FONDO)
+            return
+        turno = self._preguntar("Turno", "Seleccione el TURNO",
+                                [(t, "Turno " + t) for t in TURNOS])
+        if turno is None:
+            self._mostrar("Cancelado. No se uso ningun numero.", FONDO)
+            return
+        self.estado.seleccionadora = selec
+        self.estado.turno = turno
         etiqueta = self.estado.a_etiqueta()
         metraje = self.estado.texto_metraje()
         self._generando = True

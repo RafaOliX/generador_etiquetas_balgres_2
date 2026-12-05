@@ -124,3 +124,4 @@ Pendiente, en este orden:
 - Productos con codigo provisional: "-" (E000000X00, ejemplo), TUY CAICO, TUY DARK, YARE DARK, MURETTO NERO, MURETTO GRIGIO, VERONA ARENA, TUY BIANCO (E00000001 a E00000007). Sistemas aun no define el codigo real. PRUEBA se mantiene.
 - Formato: se autocompleta segun el producto pero el operario puede cambiarlo.
 - Interfaz: tras imprimir, el formulario conserva los valores. Disenada para 800x600 y adaptable (grid con pesos), fuentes grandes.
+- Correccion de interfaz: formato, empaque y calibre son listas desplegables (los maestros pueden crecer). Calidad se queda en botones. Seleccionadora y turno NO estan en el formulario: se preguntan en cada GENERAR (primero seleccionadora, luego turno). Cancelar la pregunta no consume numero.
