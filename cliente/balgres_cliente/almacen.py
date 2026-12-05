@@ -170,3 +170,15 @@ class Almacen(object):
         with self._tx() as c:
             f = c.execute("SELECT valor FROM meta WHERE clave = ?", (clave,)).fetchone()
             return json.loads(f[0]) if f else defecto
+
+    # ---------- consultas para la interfaz ----------
+    def proximo_numero(self):
+        """Menor numero libre, o None si no quedan."""
+        with self._tx() as c:
+            return c.execute("SELECT MIN(numero) FROM numeros WHERE usado = 0").fetchone()[0]
+
+    def ultima_etiqueta(self):
+        """Datos de la etiqueta con el numero mas alto, o None."""
+        with self._tx() as c:
+            f = c.execute("SELECT datos FROM etiquetas ORDER BY numero DESC LIMIT 1").fetchone()
+            return json.loads(f[0]) if f else None
