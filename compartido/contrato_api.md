@@ -1,0 +1,85 @@
+# Contrato de API: Balgres v2
+
+Base: `http://192.0.0.47:8089`
+
+## Reglas generales
+
+- Cabecera `X-Token: <token>` en todas las llamadas. Sin token o incorrecto: `401`.
+- Cuerpo JSON en UTF-8. Fechas `AAAA-MM-DD HH:MM:SS` en hora local de la planta, sin zona.
+- Todas las escrituras son idempotentes: repetir una llamada da el mismo resultado.
+- Errores: `400` datos invalidos, `401` token, `404` no existe, `409` conflicto, `500`/`503` fallo del servidor. Cuerpo: `{"error": "texto"}`.
+- El cliente usa timeout de 3 s. La impresion nunca espera a la red.
+
+## GET /v1/estado
+
+`200` `{"hora_servidor": "2026-12-05 14:03:11", "version_api": "1"}`
+
+## POST /v1/bloques
+
+Reserva un bloque de numeros consecutivos para una estacion.
+
+Cuerpo: `{"estacion": "PC-ETIQUETAS-01", "cantidad": 500, "solicitud_id": "<32 hex>"}`
+
+`200` `{"desde": 7640, "hasta": 8139, "solicitud_id": "<32 hex>"}`
+
+- Repetir el mismo `solicitud_id` devuelve el mismo bloque.
+- `cantidad` entre 1 y 1000.
+- Un numero se entrega una sola vez y nunca se reasigna.
+
+## POST /v1/etiquetas
+
+Registra o actualiza una etiqueta. La clave es `uid`.
+
+Cuerpo:
+
+```json
+{
+  "uid": "3f9c...",
+  "numero": 7640,
+  "estado": "impresa",
+  "producto": "ACACIA",
+  "formato": "48X48",
+  "empaque": "BA",
+  "calidad": "A",
+  "tono": 25,
+  "calibre": "C",
+  "num_cajas": 10,
+  "seleccionadora": "15",
+  "turno": "1",
+  "codigo_producto": "E670101B29",
+  "fecha_local": "2026-12-05 14:02:58",
+  "estacion": "PC-ETIQUETAS-01"
+}
+```
+
+`estado`: `generada` | `impresa` | `anulada`.
+
+`200` `{"uid": "3f9c...", "numero": 7640, "estado": "impresa"}`
+
+`409` cuando:
+- el `numero` ya pertenece a otro `uid`, o
+- el `uid` ya tiene otro `numero`, o
+- la transicion no esta permitida.
+
+Transiciones: `generada -> impresa` o `generada -> anulada`. Reenviar el mismo estado da `200`.
+
+Una etiqueta `anulada` se envia igual. Su numero queda consumido y no aparece como hueco.
+
+## PUT /v1/etiquetas/{uid}/pdf
+
+Cuerpo: bytes del PDF con `Content-Type: application/pdf`. Maximo 5 MB.
+
+`200` `{"uid": "3f9c...", "bytes": 48213}`
+
+`404` si el `uid` no existe. Enviar primero con `POST /v1/etiquetas`.
+
+Volver a subir el mismo `uid` sobrescribe el PDF.
+
+## GET /v1/maestros (no se usa en esta entrega)
+
+`200` `{"version": 1, "productos": [...], "empaques": [...], "formatos": [...], "calidades": [...], "calibres": [...]}`
+
+## Supuestos a confirmar
+
+1. `hora_servidor` esta en la hora de la planta (no en UTC).
+2. Las etiquetas `anulada` se envian al servidor para que su numero figure como usado.
