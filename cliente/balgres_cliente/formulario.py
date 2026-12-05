@@ -140,3 +140,11 @@ class EstadoFormulario(object):
             self.tono = TONO_MIN
         if self.calibre not in self.maestros.calibres:
             self.calibre = ""
+
+    def validar_previo(self):
+        """Valida lo que el operario ya lleno, antes de preguntar seleccionadora y
+        turno. Lanza ErrorValidacion. No consume numero."""
+        e = self.a_etiqueta()
+        e.seleccionadora = SELECCIONADORAS[0]
+        e.turno = TURNOS[0]
+        e.normalizar().validar()
