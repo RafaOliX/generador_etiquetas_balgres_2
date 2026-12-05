@@ -1,0 +1,19 @@
+[servidor]
+url = http://192.0.0.47:8080
+token =
+timeout = 3
+
+[estacion]
+id = PC-ETIQUETAS-01
+
+[bloques]
+tamano = 500
+umbral = 150
+
+[impresion]
+impresora =
+sumatra = SumatraPDF.exe
+
+[rutas]
+datos = data
+plantilla = plantilla_etiqueta.docx
