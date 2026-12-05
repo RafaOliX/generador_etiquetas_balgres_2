@@ -140,10 +140,16 @@ class Almacen(object):
         with self._tx() as c:
             return c.execute("SELECT COUNT(*) FROM etiquetas WHERE " + PENDIENTE).fetchone()[0]
 
-    def marcar_enviada(self, uid):
+    
+    def marcar_enviada(self, uid, estado=None):
+        """Con estado: solo marca si el estado no cambio mientras se env/iaba."""
         with self._tx() as c:
-            c.execute("UPDATE etiquetas SET enviada = 1, ultimo_error = NULL WHERE uid = ?",
-                      (uid,))
+            if estado is None:
+                c.execute("UPDATE etiquetas SET enviada = 1, ultimo_error = NULL "
+                          "WHERE uid = ?", (uid,))
+            else:
+                c.execute("UPDATE etiquetas SET enviada = 1, ultimo_error = NULL "
+                          "WHERE uid = ? AND estado = ?", (uid, estado))
 
     def marcar_pdf_enviado(self, uid):
         with self._tx() as c:
