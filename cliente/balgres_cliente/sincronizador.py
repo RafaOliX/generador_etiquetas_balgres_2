@@ -56,6 +56,7 @@ class Sincronizador(object):
             "pendientes": self.almacen.contar_pendientes(),
             "numeros": self.almacen.disponibles(),
             "desfase": self.desfase,
+            "reloj_mal": self.desfase is not None and abs(self.desfase) > DESFASE_MAX,
         }
 
     def _bucle(self):
