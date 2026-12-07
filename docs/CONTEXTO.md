@@ -8,122 +8,149 @@ imprimen pero no aparecen en el servidor. Debe funcionar aunque la WiFi falle.
 ## Estilo de trabajo que exige el usuario
 - Respuestas concisas y profesionales, sin introduccion ni conclusion, sin divagar.
 - No asumir: preguntar cuando falte un dato.
-- Codigo entregado en bloques `cat > archivo <<'EOF'` listos para pegar en WSL.
+- Codigo en bloques `cat > archivo <<'EOF'` listos para pegar en WSL, y decir que probar.
+- Parches sobre archivos existentes: verificar con assert/grep antes de reemplazar. El
+  usuario pega la salida de la terminal para confirmar.
 - Todo el cliente debe ser compatible con Python 3.4.4 (sin f-strings, sin
   anotaciones de tipo, sin subprocess.run, sin typing, sin dataclasses).
-- Entorno de desarrollo: WSL, repo en ~/projects/work/generador_etiquetas_balgres_2
-- Repo viejo (solo referencia): ~/projects/work/Generador_Etiquetas_Balgres
-  (git@github.com:RafaOliX/Generador_Etiquetas_Balgres.git)
+- Entorno de desarrollo: WSL (zsh), repo en ~/projects/work/generador_etiquetas_balgres_2
+  Repo viejo (solo referencia): ~/projects/work/Generador_Etiquetas_Balgres
+  Repo nuevo: github.com/RafaOliX/generador_etiquetas_balgres_2
+- Commits: Conventional Commits.
 
 ## Entorno de produccion
-- PC de etiquetas: Windows XP (equipo de ~2002), WiFi con dongle USB (inestable),
-  impresora Canon por USB (a veces vuelve una HP LaserJet P1102w). Misma PC controla
-  una paletizadora/PLC: el programa debe consumir poco y no bloquear la interfaz.
+- PC de etiquetas: Windows XP (equipo de ~2002, Pentium, RAM posiblemente 4 GB: sin
+  confirmar), WiFi con dongle USB (inestable), impresora Canon por USB (a veces una
+  HP LaserJet P1102w). Misma PC controla una paletizadora/PLC: el programa debe consumir
+  poco y no bloquear la interfaz. Pantalla pequena (800x600).
 - Microsoft Word 2007 (plantilla .docx con content controls, se exporta a PDF).
-- SumatraPDF para imprimir en silencio (reusar el .exe actual que ya funciona en XP).
+- SumatraPDF para imprimir en silencio (el .exe actual ya funciona en XP).
 - Una sola PC genera etiquetas. Operarios de ~70 anos: interfaz minima, sin decisiones.
-- Servidor actual: 192.0.0.3 (Windows Server 2012), recurso compartido
-  \\192.0.0.3\Sistemas\SeleccionEtiquetas con produccion_balgres.db (SQLite).
+- Servidor viejo: 192.0.0.3 (Windows Server 2012), recurso compartido con
+  produccion_balgres.db (SQLite). Solo referencia.
 - Servidor nuevo: 192.0.0.47 (Windows Server 2025), Docker Engine (contenedores
-  Windows, imagen python:3.12-windowsservercore-ltsc2025). Ya corre el validador web.
-- PUERTO PENDIENTE: el usuario menciono 8080 y 8089. Confirmar cual es el del
-  validador y cual usara la API nueva. La URL vive en config.ini.
-- Validador web (aparte, ya existe): hoy lee la base SQLite directo del servidor 3 y
-  la bloquea. En el diseno nuevo consume la API; nunca abre la base.
+  Windows, imagen python:3.12-windowsservercore-ltsc2025). Se puede instalar ahi.
+  Puerto de la API: 8089 (libre). El validador web usa 8080.
+- Validador web (aparte, ya existe): hoy lee la base SQLite del servidor 3 y la bloquea.
+  En el diseno nuevo consumira la API; nunca abre la base.
+- En la red hay un proxy Squid (balgppxy): el cliente ignora cualquier proxy.
 
 ## Problemas del sistema viejo (diagnostico)
 Cada PC tenia su secuencia local y sincronizaba copiando archivos SQLite por WiFi.
-Datos reales de produccion_balgres.db (secuencia 7639 al momento del analisis):
-- 4313 filas, 4306 secuencias distintas: 7 duplicadas (3201, 3973, 4491, 5854, 5917,
-  5919, 7403). 755 huecos = 1290 numeros faltantes (ej. salto 7627 -> 7638).
-- Sin indice unico sobre numero_secuencia. Campo `sincronizado` inutil (3898 en 0).
-- 61 registros con fecha 2011 (reloj de la PC mal).
-- Dos versiones en produccion segun pdf_path: D:\SeleccionEtiquetas3.3 y 4.1; el repo
-  viejo no coincide con lo que corre en la PC.
-- Estados: 3628 VALIDADO, 676 RECHAZADO, 9 PENDIENTE.
-- Volumen: promedio 29 etiquetas/dia, maximo 65/dia, maximo 12/hora.
-- Maestros: 84 productos, 4 empaques (BA, WZ, CX, GO), 4 formatos, 4 calidades, 3 calibres.
-Bugs del codigo viejo: botones muertos (agregar/eliminar formato no existen en
-database.py; config_red.json nunca se lee; checkbox de sincronizacion sin efecto),
-"Sincronizar ahora" pisaba la base del servidor, "Reiniciar secuencia" solo tocaba la
-local, pdf_corrector calculaba otro codigo de barras que el generador.
+Datos de produccion_balgres.db (secuencia 7639 al momento del analisis): 4313 filas,
+7 secuencias duplicadas, 1290 numeros faltantes, sin indice unico, 61 registros con
+fecha 2011 (reloj de la PC mal). Volumen: promedio 29 etiquetas/dia, maximo 65/dia,
+maximo 12/hora. Maestros: 84 productos, 4 empaques (BA, WZ, CX, GO), 4 formatos,
+4 calidades, 3 calibres. Bugs viejos: botones muertos, "Sincronizar ahora" pisaba la
+base del servidor, "Reiniciar secuencia" solo tocaba la local.
 
 ## Decisiones tomadas
-- Se queda Python 3.4.4 + Tkinter + pywin32 + Word 2007 en el cliente (ultimo Python
-  que corre en XP). Compilado con PyInstaller (probar en VM con XP desde el inicio).
-- Servidor: Python 3.12 + FastAPI + SQLite (un solo escritor: el servicio) en Docker.
-  El validador web consume endpoints de lectura de la API.
-- Numeros por BLOQUES asignados por el servidor (por defecto 500, se pide otro cuando
-  quedan menos de 150). Cubre un fin de semana sin red. La etiqueta NUNCA depende de la
-  red para generarse ni imprimirse; la red solo sincroniza despues.
-- Los numeros sin usar de un bloque se liberan a un pool comun solo cuando la PC los
-  reporta; nunca se reasignan automaticamente (huecos por perdida se marcan a mano).
-- NO hay reimpresion. Si falla Word o la impresora tras tomar el numero, ese numero
-  queda `anulada` y se genera una etiqueta nueva.
-- Estados: generada -> impresa, con anulada como salida. Pendiente de enviar = flags
-  locales (enviada, pdf_enviado).
+### Arquitectura
+- Cliente: Python 3.4.4 + Tkinter + pywin32 + Word 2007, compilado con PyInstaller.
+- Servidor: Python 3.12 + FastAPI + SQLite (un solo escritor) en Docker.
+- Numeros por BLOQUES asignados por el servidor (500; se pide otro cuando quedan menos
+  de 150). La etiqueta NUNCA depende de la red; la red solo sincroniza despues.
+- Los numeros no usados nunca se reasignan automaticamente (huecos se marcan a mano).
+- NO hay reimpresion. Si falla Word o la impresora tras tomar el numero, el numero queda
+  `anulada` (se envia al servidor y figura como usado) y se genera una etiqueta nueva.
+- Estados: generada -> impresa | anulada. Pendiente de enviar = flags locales
+  (enviada, pdf_enviado). marcar_enviada(uid, estado) no pisa un cambio de estado.
 - Sin login. La estacion queda registrada en cada registro.
-- Sin Excel automatico; los reportes se exportan desde el servidor cuando se pidan.
-- No migrar historico: solo continuar la secuencia (ultimo numero + 1, verificado el
-  dia del corte con produccion detenida).
-- Plantilla Word actual se mantiene. Controles por titulo: <campo>_1 y <campo>_2 para
-  secuencia, producto, formato, empaque, calidad, tono, calibre, num_cajas, fecha,
-  codigo (obligatorios) y seleccionadora, turno, empaletador, supervisor, observaciones.
-- Codigo de barras: *codigo_producto + empaque + calidad + tono(2 digitos)* (sin calibre).
-- Calidad B y C: tono fijo 50 y calibre "-". Calidad A y D: tono multiplo de 5 entre 5
-  y 100 y calibre obligatorio. Cajas 1 a 500. Seleccionadora 15 o 16. Turno 1 o 2.
-- Impresora: la predeterminada de Windows (`impresora =` vacio en config.ini).
-- PDF guardado como {numero:06d}.pdf; el servidor los guarda para el validador web.
-- La fecha de la etiqueta sale de la PC; el cliente comparara su hora con la del
-  servidor y avisara si difiere (pendiente de implementar).
+- Sin Excel automatico. No se migra historico: solo se continua la secuencia
+  (primer_numero se fija con herramientas/sembrar_servidor.py en el corte).
+- Contrato de API: compartido/contrato_api.md (fuente de verdad).
 
-## Borrador del contrato de API (no implementado, sujeto a confirmacion)
-Cabecera X-Token en todas las llamadas. Todas idempotentes.
-- GET  /v1/estado        -> {hora_servidor, version_api}
-- GET  /v1/maestros      -> {version, productos, empaques, formatos, calidades, calibres}
-- POST /v1/bloques       {estacion, cantidad, solicitud_id} -> {desde, hasta}
-                         (mismo solicitud_id devuelve el mismo bloque)
-- POST /v1/etiquetas     {uid, numero, estado, datos..., fecha_local, estacion}
-                         -> 200; 409 si el numero pertenece a otro uid
-- PUT  /v1/etiquetas/{uid}/pdf   (application/pdf)
-Base del servidor: indice UNIQUE en numero, tabla de bloques, estados. Script de
-migracion: leer maestros de la base vieja, fijar secuencia en 7639+1 (o el valor real
-al momento del corte).
+### Reglas de negocio
+- Codigo de barras: *codigo_producto + empaque + calidad + tono(2 digitos)* (sin calibre).
+- Calidad B y C: tono fijo 50 y calibre "-". Calidad A y D: tono multiplo de 5 entre 5 y
+  100 y calibre obligatorio. Cajas 1 a 500. Seleccionadora 15 o 16. Turno 1 o 2.
+- Plantilla Word: controles por titulo <campo>_1 y <campo>_2 (secuencia, producto,
+  formato, empaque, calidad, tono, calibre, num_cajas, fecha, codigo, turno);
+  seleccionadora_1 es unica. 23 controles. Sin empaletador, supervisor ni observaciones.
+- PDF guardado como {numero:06d}.pdf. Impresora: la predeterminada de Windows.
+
+### Reloj
+- Fecha de la etiqueta sale de la PC. Desfase > 300 s respecto al servidor: el cliente
+  AVISA (franja roja), no bloquea. Operarios reportan a Sistemas para corregir la hora.
+- El servidor da hora_servidor en la zona BALGRES_ZONA (America/Caracas); un contenedor
+  Windows usa UTC por defecto y daria falso aviso. Verificado en prueba: desfase 1 s.
+
+### Maestros
+- Base local (meta "maestros") tiene prioridad sobre maestros_default.py (respaldo de
+  fabrica, migrado de la base vieja: 84 productos).
+- /v1/estado trae maestros_version; el cliente descarga /v1/maestros al arrancar y luego
+  solo con 120 s de inactividad. Maestros invalidos se descartan. Se aplican en caliente.
+- Codigos provisionales (Sistemas aun no define el codigo real): "-" (E000000X00,
+  ejemplo), TUY CAICO, TUY DARK, YARE DARK, MURETTO NERO, MURETTO GRIGIO, VERONA ARENA,
+  TUY BIANCO (E00000001 a E00000007). PRUEBA se mantiene.
+- Formato: se autocompleta segun el producto pero el operario puede cambiarlo.
+- Calibre: el operario escribe una letra A-Z (mayuscula automatica). Si es nueva, se
+  guarda en la base local (meta "calibres_locales") al imprimir con exito y se suma a la
+  lista. El servidor aun no los recibe.
+
+### Interfaz
+- Ventana maximizada, adaptable (grid con pesos), fuentes grandes.
+- PRODUCTO, FORMATO, EMPAQUE, CALIBRE: listas desplegables. CALIDAD: botones. TONO: - y +
+  de 5 en 5. CAJAS: escritas, con - y +. Metraje calculado visible.
+- SELECCIONADORA y TURNO se preguntan en cada GENERAR (primero seleccionadora, luego
+  turno). Cancelar no consume numero. Tras imprimir el formulario conserva los valores.
+- Validacion antes de preguntar; errores en franja roja bajo el boton, sin ventanas modales.
+- Word e impresion corren en hilo aparte. La barra superior solo muestra "Siguiente: N";
+  el estado de red va en texto gris pequeno abajo ("sync ok/--  pend  nums").
+- Cierre de emergencia Ctrl+Alt+Shift+F12; la X de la ventana no cierra.
+
+### Servidor
+- servidor/app (FastAPI + SQLite). Variables de entorno obligatorias: BALGRES_TOKEN,
+  BALGRES_ZONA; BALGRES_DATA (carpeta de servidor.db y pdf/). Arranque:
+  uvicorn app.main:desde_entorno --factory --port 8089
+- 409 si el numero no pertenece a un bloque entregado a esa estacion. No cambiar
+  estacion.id en config.ini despues de recibir bloques.
+- Maestros del servidor se siembran con herramientas/sembrar_servidor.py desde
+  maestros_default.py (tambien fija el primer numero, solo antes del primer bloque).
+- PDF en {BALGRES_DATA}/pdf/AAAA/MM/{numero:06d}.pdf.
+- servidor/Dockerfile y servidor/DESPLIEGUE.md existen pero NO se han probado.
 
 ## Estado actual del repositorio
-Hecho (19 pruebas pasan en Python moderno; Word e impresion NO probados, requieren XP):
-- cliente/balgres_cliente/config.py     config.ini junto al ejecutable
-- cliente/balgres_cliente/dominio.py    reglas, metraje, codigo de barras, titulos de plantilla
-- cliente/balgres_cliente/almacen.py    SQLite local: numeros, cola de etiquetas, maestros
-- cliente/balgres_cliente/word.py       DispatchEx, llena controles, SaveAs PDF (17)
-- cliente/balgres_cliente/impresion.py  SumatraPDF -print-to-default / -print-to
-- cliente/balgres_cliente/servicio.py   numero -> registro -> PDF -> imprimir -> estado
-- herramientas/verificar_plantilla.py   falla si faltan, sobran o se repiten titulos
-- herramientas/sembrar_bloque.py        solo desarrollo
-- Plantilla: seleccionadora_1 (unica), turno_1/_2, resto de campos en _1 y _2.
-  Sin empaletador, supervisor ni observaciones.
+Hecho y probado en WSL (cliente 79 pruebas, servidor 29 pruebas; integracion real
+cliente-servidor con herramientas/probar_servidor.py: bloque, etiqueta, PDF valido):
+- cliente/balgres_cliente: config, dominio, almacen, errores, logs, word, impresion,
+  servicio, api, sincronizador, maestros, maestros_default, formulario, interfaz.
+- cliente/main.py (punto de entrada), cliente/config.ini.ejemplo, plantilla y Sumatra.
+- servidor/app (db.py, main.py), servidor/tests, Dockerfile, DESPLIEGUE.md.
+- herramientas: verificar_plantilla, sembrar_bloque, sembrar_servidor, probar_interfaz,
+  probar_servidor (solo desarrollo).
+NO probado (requiere XP/Windows): Word, impresion, interfaz en XP, PyInstaller, Docker.
 
-Pendiente, en este orden:
-1. api.py (cliente HTTP, timeout 3 s) y compartido/contrato_api.md.
-2. sincronizador.py (hilo liviano, reintentos, bloques, subida de PDF).
-3. Interfaz Tkinter (CONECTADO / SIN CONEXION / pendientes: N, GENERAR, aviso de anulada).
-4. Servidor FastAPI + Dockerfile (contenedor Windows) + script de migracion.
-5. Build PyInstaller y prueba en VM con Windows XP.
-6. Corte en produccion con la PC detenida; archivar el repo viejo.
+Como probar:
+    cd cliente && python3 -m unittest discover -s tests -t .
+    cd servidor && .venv/bin/python -m unittest discover -s tests -t .
+    python3 herramientas/probar_interfaz.py [--sin-red] [--falla] [--reloj-mal]
+    python3 herramientas/verificar_plantilla.py cliente/plantilla_etiqueta.docx
+
+## Pendiente, en este orden
+1. Desplegar el servidor en 192.0.0.47 con Docker (ver servidor/DESPLIEGUE.md). Dato
+   abierto: si el servidor tiene salida a internet para bajar la imagen base y pip.
+   Generar token largo; probar con curl desde otra PC; luego poner url y token en el
+   config.ini del cliente.
+2. Decidir el boton "NO SALIO LA ETIQUETA": Sumatra devuelve 0 al encolar, no al imprimir.
+   Propuesta: boton visible solo tras imprimir; pasa el ultimo numero a anulada, vacia la
+   cola con win32print y deja generar otra. Requiere permitir impresa -> anulada en el
+   contrato. Dato abierto: si la impresora de esa PC imprime otros documentos.
+3. Build PyInstaller y prueba en VM con Windows XP (pywin32 con Python 3.4, fuentes de
+   codigo de barras CODE3X / IDAutomation Code39, rendimiento de Word en la PC real).
+4. Servidor: endpoints de lectura para el validador web, calibres nuevos de los
+   operarios, reporte de huecos, edicion de maestros.
+5. Sistemas define los codigos reales de los productos provisionales.
+6. Corte en produccion con la PC detenida (fijar primer_numero = ultimo + 1); archivar
+   el repo viejo.
 
 ## Riesgos abiertos
 - Word por etiqueta puede ser lento en una PC de 2002: medir; si hace falta, Word
   residente con recuperacion automatica.
 - Sumatra confirma envio a la cola, no que la impresora haya impreso.
 - Si la PC pierde su base local con numeros sin reportar, quedan huecos.
-- Verificar pywin32/PyInstaller con Python 3.4 en XP antes de seguir con la interfaz.
-
-## Decisiones (sesion de maestros)
-- Reloj mal (desfase > 300 s): el cliente AVISA, no bloquea. Los operarios reportan a Sistemas para corregir la hora a mano. resumen()["reloj_mal"].
-- Maestros: base local (meta "maestros") con prioridad sobre maestros_default.py. /v1/estado trae maestros_version; se descargan al arrancar y luego solo con 120 s de inactividad. Maestros invalidos se descartan.
-- Productos con codigo provisional: "-" (E000000X00, ejemplo), TUY CAICO, TUY DARK, YARE DARK, MURETTO NERO, MURETTO GRIGIO, VERONA ARENA, TUY BIANCO (E00000001 a E00000007). Sistemas aun no define el codigo real. PRUEBA se mantiene.
-- Formato: se autocompleta segun el producto pero el operario puede cambiarlo.
-- Interfaz: tras imprimir, el formulario conserva los valores. Disenada para 800x600 y adaptable (grid con pesos), fuentes grandes.
-- Correccion de interfaz: formato, empaque y calibre son listas desplegables (los maestros pueden crecer). Calidad se queda en botones. Seleccionadora y turno NO estan en el formulario: se preguntan en cada GENERAR (primero seleccionadora, luego turno). Cancelar la pregunta no consume numero.
-- Calibre: el operario lo escribe (una letra A-Z, se pasa a mayuscula). Si es nuevo, se guarda en la base local (meta "calibres_locales") al imprimir con exito y se suma a los calibres del servidor. Pendiente en el servidor: agregar a la tabla de calibres los que lleguen en etiquetas y subir maestros_version.
-- Indicador de red: ya no hay etiqueta CONECTADO / SIN CONEXION. La barra superior solo muestra "Siguiente: N"; el estado va en texto gris pequeno abajo a la derecha ("sync ok/--, pend, nums").
+- Pywin32/PyInstaller con Python 3.4 en XP sin verificar.
+- La zona horaria de la PC XP debe coincidir con BALGRES_ZONA o saldra el aviso de reloj.
+- Plantilla de produccion en la PC XP: comparar md5 con cliente/plantilla_etiqueta.docx
+  (certutil -hashfile ruta MD5 en XP; md5sum en WSL).
+- RAM y CPU de la PC XP sin confirmar.
