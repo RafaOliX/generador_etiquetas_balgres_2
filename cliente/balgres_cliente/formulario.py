@@ -13,6 +13,11 @@ def _entero(valor, defecto):
         return defecto
 
 
+def es_calibre(valor):
+    """Un calibre es una sola letra A-Z."""
+    return len(valor) == 1 and "A" <= valor <= "Z"
+
+
 class EstadoFormulario(object):
     def __init__(self, maestros):
         self.maestros = maestros
@@ -53,7 +58,11 @@ class EstadoFormulario(object):
         self._normalizar_calidad()
 
     def elegir_calibre(self, calibre):
-        if not self.tono_fijo:
+        """Acepta una letra A-Z (la minuscula pasa a mayuscula). Otra cosa se ignora."""
+        if self.tono_fijo:
+            return
+        calibre = (calibre or "").strip().upper()
+        if calibre == "" or es_calibre(calibre):
             self.calibre = calibre
 
     def cambiar_tono(self, pasos):
@@ -138,7 +147,7 @@ class EstadoFormulario(object):
             return
         if not (TONO_MIN <= self.tono <= TONO_MAX) or self.tono % TONO_PASO:
             self.tono = TONO_MIN
-        if self.calibre not in self.maestros.calibres:
+        if not es_calibre(self.calibre):
             self.calibre = ""
 
     def validar_previo(self):

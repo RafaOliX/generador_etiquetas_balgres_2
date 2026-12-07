@@ -11,6 +11,7 @@ from . import maestros_default
 
 LOG = logging.getLogger("balgres.maestros")
 META_MAESTROS = "maestros"
+META_CALIBRES_LOCALES = "calibres_locales"
 
 
 class ErrorMaestros(Exception):
@@ -99,10 +100,28 @@ class Maestros(object):
 
 
 def cargar_maestros(almacen):
+    """Maestros del servidor (o de fabrica) mas los calibres que escribio el operario."""
+    maestros = None
     datos = almacen.leer_meta(META_MAESTROS)
     if datos:
         try:
-            return Maestros.desde_dict(datos)
+            maestros = Maestros.desde_dict(datos)
         except ErrorMaestros as e:
             LOG.error("Copia local de maestros invalida (%s); se usan los de fabrica", e)
-    return Maestros.por_defecto()
+    if maestros is None:
+        maestros = Maestros.por_defecto()
+    for letra in almacen.leer_meta(META_CALIBRES_LOCALES) or []:
+        if letra not in maestros.calibres:
+            maestros.calibres.append(letra)
+    maestros.calibres.sort()
+    return maestros
+
+
+def agregar_calibre_local(almacen, letra):
+    """Guarda un calibre escrito por el operario. True si era nuevo."""
+    if letra in cargar_maestros(almacen).calibres:
+        return False
+    locales = almacen.leer_meta(META_CALIBRES_LOCALES) or []
+    locales.append(letra)
+    almacen.guardar_meta(META_CALIBRES_LOCALES, sorted(set(locales)))
+    return True

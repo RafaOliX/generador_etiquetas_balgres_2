@@ -11,6 +11,7 @@ mantenimiento ni botones que no hagan nada.
 
 import logging
 import queue
+import string
 import threading
 import tkinter as tk
 from tkinter import messagebox, ttk
@@ -18,8 +19,8 @@ from tkinter import messagebox, ttk
 from .almacen import SinNumeros
 from .dominio import SELECCIONADORAS, TURNOS, ErrorValidacion
 from .errores import ErrorEtiqueta
-from .formulario import EstadoFormulario
-from .maestros import cargar_maestros
+from .formulario import EstadoFormulario, es_calibre
+from .maestros import agregar_calibre_local, cargar_maestros
 
 LOG = logging.getLogger("balgres.ui")
 
@@ -86,20 +87,19 @@ class App(object):
     def _crear_barra(self):
         barra = tk.Frame(self.root, bg=AZUL)
         barra.grid(row=0, column=0, sticky="ew")
-        self.lbl_conexion = tk.Label(barra, text="SIN CONEXION", font=F_ESTADO,
-                                     fg="white", bg=NARANJA, padx=10, pady=4)
-        self.lbl_conexion.pack(side=tk.LEFT, padx=6, pady=4)
-        self.lbl_pendientes = tk.Label(barra, text="", font=F_ESTADO, fg="white", bg=AZUL)
-        self.lbl_pendientes.pack(side=tk.LEFT, padx=6)
-        self.lbl_proximo = tk.Label(barra, text="", font=("Arial", 13, "bold"),
+        tk.Label(barra, text="BALGRES", font=F_ESTADO, fg="white",
+                 bg=AZUL).pack(side=tk.LEFT, padx=10, pady=6)
+        self.lbl_proximo = tk.Label(barra, text="", font=("Arial", 14, "bold"),
                                     fg="yellow", bg=AZUL)
         self.lbl_proximo.pack(side=tk.RIGHT, padx=10)
-        self.lbl_numeros = tk.Label(barra, text="", font=F_ESTADO, fg="white", bg=AZUL)
-        self.lbl_numeros.pack(side=tk.RIGHT, padx=6)
         self.lbl_reloj = tk.Label(self.root, text="LA HORA DE LA PC ESTA MAL. AVISE A SISTEMAS.",
                                   font=F_MENSAJE, fg="white", bg=ROJO, pady=4)
         self.lbl_reloj.grid(row=1, column=0, sticky="ew")
         self.lbl_reloj.grid_remove()
+        # Texto tecnico para Sistemas: pequeno y gris, el operario no lo necesita.
+        self.lbl_tecnico = tk.Label(self.root, text="", font=("Arial", 8),
+                                    fg="#95a5a6", bg=FONDO, anchor="e")
+        self.lbl_tecnico.grid(row=5, column=0, sticky="e", padx=12, pady=(0, 4))
 
     def _etiqueta(self, padre, texto):
         return tk.Label(padre, text=texto, font=F_ETIQUETA, bg=BLANCO, anchor="w")
@@ -161,6 +161,11 @@ class App(object):
         c = tk.Frame(f, bg=BLANCO)
         c.grid(row=3, column=3, sticky="w", padx=10)
         self.cmb_calibre = self._combo(c, self.v_calibre, 5, self._al_calibre)
+        self.cmb_calibre.config(
+            state="normal", validate="key",
+            validatecommand=(self.root.register(self._validar_calibre), "%P"))
+        self.cmb_calibre.bind("<KeyRelease>", self._al_calibre)
+        self.cmb_calibre.bind("<FocusOut>", self._al_calibre)
         self.cmb_calibre.pack(side=tk.LEFT)
         self.lbl_nota = tk.Label(c, text="", font=("Arial", 10), fg=GRIS, bg=BLANCO)
         self.lbl_nota.pack(side=tk.LEFT, padx=6)
@@ -247,7 +252,10 @@ class App(object):
         self._refrescar_calidad()
 
     def _al_calibre(self, evento=None):
-        self.estado.elegir_calibre(self.v_calibre.get())
+        letra = self.v_calibre.get().strip().upper()
+        if letra != self.v_calibre.get():
+            self.v_calibre.set(letra)
+        self.estado.elegir_calibre(letra)
 
     def _al_cajas(self, evento=None):
         self.estado.poner_cajas(self.v_cajas.get())
@@ -262,6 +270,11 @@ class App(object):
         self.estado.cambiar_cajas(delta)
         self.v_cajas.set(str(self.estado.num_cajas))
         self._refrescar_metraje()
+
+    @staticmethod
+    def _validar_calibre(propuesto):
+        return propuesto == "" or (len(propuesto) == 1 and
+                                   propuesto.upper() in string.ascii_uppercase)
 
     @staticmethod
     def _validar_cajas(propuesto):
@@ -331,6 +344,7 @@ class App(object):
         self.estado.turno = turno
         etiqueta = self.estado.a_etiqueta()
         metraje = self.estado.texto_metraje()
+        self._calibre_generando = etiqueta.calibre
         self._generando = True
         self.btn_generar.config(state=tk.DISABLED, text="GENERANDO...")
         self._mostrar("Generando etiqueta, espere...", NARANJA)
@@ -370,6 +384,7 @@ class App(object):
             if b:
                 texto += "\n" + b
             self._mostrar(texto, VERDE)
+            self._guardar_calibre_nuevo(self._calibre_generando)
             self.sync.despertar()
         elif tipo == "validacion":
             self._mostrar("\n".join(a.split("\n")[:4]), ROJO)
@@ -381,6 +396,18 @@ class App(object):
         else:
             self._mostrar("Error inesperado.\nAvise a Sistemas.", ROJO)
         self._actualizar_estado()
+
+    def _guardar_calibre_nuevo(self, letra):
+        """Si el operario escribio un calibre que no existia, queda en la lista."""
+        if not es_calibre(letra):
+            return
+        try:
+            if agregar_calibre_local(self.almacen, letra):
+                self.estado.maestros = cargar_maestros(self.almacen)
+                self.cmb_calibre.config(values=list(self.estado.maestros.calibres))
+                LOG.info("Calibre nuevo agregado: %s", letra)
+        except Exception:
+            LOG.exception("No se pudo guardar el calibre nuevo")
 
     # ---------- barra de estado y maestros ----------
     def _ciclo_estado(self):
@@ -407,12 +434,8 @@ class App(object):
         except Exception:
             LOG.exception("No se pudo leer el estado")
             return
-        if r["conectado"]:
-            self.lbl_conexion.config(text="CONECTADO", bg=VERDE)
-        else:
-            self.lbl_conexion.config(text="SIN CONEXION", bg=NARANJA)
-        self.lbl_pendientes.config(text="Pendientes: {}".format(r["pendientes"]))
-        self.lbl_numeros.config(text="Numeros: {}".format(r["numeros"]))
+        self.lbl_tecnico.config(text="sync {}  pend {}  nums {}".format(
+            "ok" if r["conectado"] else "--", r["pendientes"], r["numeros"]))
         if proximo is None:
             self.lbl_proximo.config(text="SIN NUMEROS", fg="#ff6b6b")
         else:

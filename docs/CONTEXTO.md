@@ -125,3 +125,5 @@ Pendiente, en este orden:
 - Formato: se autocompleta segun el producto pero el operario puede cambiarlo.
 - Interfaz: tras imprimir, el formulario conserva los valores. Disenada para 800x600 y adaptable (grid con pesos), fuentes grandes.
 - Correccion de interfaz: formato, empaque y calibre son listas desplegables (los maestros pueden crecer). Calidad se queda en botones. Seleccionadora y turno NO estan en el formulario: se preguntan en cada GENERAR (primero seleccionadora, luego turno). Cancelar la pregunta no consume numero.
+- Calibre: el operario lo escribe (una letra A-Z, se pasa a mayuscula). Si es nuevo, se guarda en la base local (meta "calibres_locales") al imprimir con exito y se suma a los calibres del servidor. Pendiente en el servidor: agregar a la tabla de calibres los que lleguen en etiquetas y subir maestros_version.
+- Indicador de red: ya no hay etiqueta CONECTADO / SIN CONEXION. La barra superior solo muestra "Siguiente: N"; el estado va en texto gris pequeno abajo a la derecha ("sync ok/--, pend, nums").
