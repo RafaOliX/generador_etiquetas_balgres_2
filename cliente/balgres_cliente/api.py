@@ -35,6 +35,9 @@ class ClienteApi(object):
         self.url = url.rstrip("/")
         self.token = token
         self.timeout = timeout
+        # El servidor esta en la red local: se ignora cualquier proxy del sistema
+        # (variables http_proxy o configuracion de Internet Explorer en Windows).
+        self._opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
     def _llamar(self, metodo, ruta, cuerpo=None, tipo=TIPO_JSON):
         cabeceras = {"X-Token": self.token}
@@ -48,7 +51,7 @@ class ClienteApi(object):
         req = urllib.request.Request(self.url + ruta, data=datos,
                                      headers=cabeceras, method=metodo)
         try:
-            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+            with self._opener.open(req, timeout=self.timeout) as resp:
                 crudo = resp.read()
         except urllib.error.HTTPError as e:
             detalle = e.read().decode("utf-8", "replace")
