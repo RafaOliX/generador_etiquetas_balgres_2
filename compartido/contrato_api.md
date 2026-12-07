@@ -61,6 +61,7 @@ Cuerpo:
 `409` cuando:
 - el `numero` ya pertenece a otro `uid`, o
 - el `uid` ya tiene otro `numero`, o
+- el `numero` no pertenece a un bloque entregado a esa `estacion`, o
 - la transicion no esta permitida.
 
 Transiciones: `generada -> impresa` o `generada -> anulada`. Reenviar el mismo estado da `200`.
