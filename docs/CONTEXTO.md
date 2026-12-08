@@ -108,7 +108,7 @@ base del servidor, "Reiniciar secuencia" solo tocaba la local.
 - Maestros del servidor se siembran con herramientas/sembrar_servidor.py desde
   maestros_default.py (tambien fija el primer numero, solo antes del primer bloque).
 - PDF en {BALGRES_DATA}/pdf/AAAA/MM/{numero:06d}.pdf.
-- servidor/Dockerfile y servidor/DESPLIEGUE.md existen pero NO se han probado.
+- Despliegue actual: NATIVO en el 47 (ver servidor/DESPLIEGUE.md). El Dockerfile NO se ha probado.
 
 ## Estado actual del repositorio
 Hecho y probado en WSL (cliente 79 pruebas, servidor 29 pruebas; integracion real
@@ -154,3 +154,17 @@ Como probar:
 - Plantilla de produccion en la PC XP: comparar md5 con cliente/plantilla_etiqueta.docx
   (certutil -hashfile ruta MD5 en XP; md5sum en WSL).
 - RAM y CPU de la PC XP sin confirmar.
+
+## Despliegue en 192.0.0.47 (2026-12-07)
+- Nativo, sin Docker: Python 3.14 en servidor\.venv, servicio NSSM BalgresApi (inicio
+  automatico), puerto 8089, firewall solo 192.0.0.0/24. Responde /v1/estado.
+- Datos en C:\Balgres\datos. Token en C:\Balgres\secretos\servidor.env (fuera del repo;
+  se roto una vez porque se pego en un chat).
+- Validador viejo intacto: 8080 (BalgresWeb) con nginx en 80.
+- Docker sin resolver: Docker Desktop ya no esta; el motor 29.10.1 quedo registrado pero
+  docker.exe da "Acceso denegado". Se retoma despues como tarea aparte.
+- primer_numero = 8000 (margen sobre ~7639). Solo se puede cambiar antes del primer
+  bloque. Reconfirmar el maximo del sistema viejo en el corte.
+- El punto 1 de "Pendiente" queda reemplazado por: respaldo de servidor.db, prueba de
+  integracion en instancia aparte, probar desde otra PC y poner url y token en config.ini.
+- NO ejecutar herramientas/probar_servidor.py contra el 8089 de produccion.
