@@ -91,3 +91,23 @@ Volver a subir el mismo `uid` sobrescribe el PDF.
 
 1. `hora_servidor` esta en la hora de la planta (no en UTC).
 2. Las etiquetas `anulada` se envian al servidor para que su numero figure como usado.
+
+## GET /v1/etiquetas
+
+Lista etiquetas, la mas nueva primero. Filtros opcionales por query: `validacion` (`pendiente|validada|rechazada`), `estado` (`generada|impresa|anulada`), `producto` (contiene), `desde` y `hasta` (`AAAA-MM-DD`, por `fecha_local`), `limite` (1 a 5000, 500 por defecto). `400` si un filtro es invalido.
+
+`200` lista de objetos con: `numero`, `uid`, `estado`, `fecha`, `producto`, `formato`, `empaque`, `num_cajas`, `metros_totales` (calculado con los empaques actuales), `calidad`, `tono`, `calibre`, `seleccionadora`, `turno`, `estacion`, `validacion`, `validado_por`, `fecha_validacion`, `motivo_rechazo`, `tiene_pdf`.
+
+## GET /v1/etiquetas/{numero}/pdf
+
+`200` con `application/pdf`. `404` si la etiqueta o su PDF no existen.
+
+## POST /v1/validaciones
+
+Cuerpo: `{"numeros": [7640, 7641], "resultado": "validada", "validador": "01", "motivo": ""}`
+
+`resultado`: `validada` | `rechazada` (exige `motivo`) | `pendiente` (reabre). Maximo 500 numeros.
+
+`200` `{"actualizadas": 2, "sin_cambio": 0}`. Si una etiqueta ya tiene ese resultado, no cambia (`sin_cambio`).
+
+`409` y no se cambia ninguna cuando: algun numero no existe, alguna etiqueta no esta `impresa`, o el cambio no es permitido. Permitido: `pendiente -> validada|rechazada` y `validada|rechazada -> pendiente`.

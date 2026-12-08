@@ -127,22 +127,20 @@ Como probar:
     python3 herramientas/probar_interfaz.py [--sin-red] [--falla] [--reloj-mal]
     python3 herramientas/verificar_plantilla.py cliente/plantilla_etiqueta.docx
 
-## Pendiente, en este orden
-1. Desplegar el servidor en 192.0.0.47 con Docker (ver servidor/DESPLIEGUE.md). Dato
-   abierto: si el servidor tiene salida a internet para bajar la imagen base y pip.
-   Generar token largo; probar con curl desde otra PC; luego poner url y token en el
-   config.ini del cliente.
-2. Decidir el boton "NO SALIO LA ETIQUETA": Sumatra devuelve 0 al encolar, no al imprimir.
-   Propuesta: boton visible solo tras imprimir; pasa el ultimo numero a anulada, vacia la
-   cola con win32print y deja generar otra. Requiere permitir impresa -> anulada en el
-   contrato. Dato abierto: si la impresora de esa PC imprime otros documentos.
-3. Build PyInstaller y prueba en VM con Windows XP (pywin32 con Python 3.4, fuentes de
-   codigo de barras CODE3X / IDAutomation Code39, rendimiento de Word en la PC real).
-4. Servidor: endpoints de lectura para el validador web, calibres nuevos de los
-   operarios, reporte de huecos, edicion de maestros.
-5. Sistemas define los codigos reales de los productos provisionales.
-6. Corte en produccion con la PC detenida (fijar primer_numero = ultimo + 1); archivar
-   el repo viejo.
+## Pendiente (actualizado 2026-12-08)
+1. Validador nuevo (en curso): API de lectura y validacion (GET /v1/etiquetas, GET
+   /v1/etiquetas/{n}/pdf, POST /v1/validaciones) y app Flask en el puerto 8081 al lado del
+   viejo (8080). Corte: cambiar proxy_pass de validador.balgres.corp en nginx de 8080 a 8081.
+   El viejo queda para consultar el historico anterior al corte.
+2. Respaldo fuera del servidor: copia de C:\Balgres\respaldo al servidor 11 (el 47 es
+   WORKGROUP: hace falta cuenta local en el 11 y carpeta compartida, p. ej. RespaldoEtiquetas).
+3. DNS etiquetas.balgres.corp -> 192.0.0.47 (AD); luego url y token en el config.ini de la PC.
+4. Corte en produccion: PC detenida, fijar primer_numero (hoy 8000, solo antes del primer bloque).
+5. Codigos reales de los productos provisionales (Sistemas).
+6. Servidor: calibres nuevos de los operarios, reporte de huecos.
+7. En pausa: boton "NO SALIO LA ETIQUETA"; build PyInstaller y prueba en XP; Docker
+   (docker.exe da "Acceso denegado" en el 47).
+8. Seguridad: cambiar la clave de Administrador (estaba escrita en app.py del validador viejo).
 
 ## Riesgos abiertos
 - Word por etiqueta puede ser lento en una PC de 2002: medir; si hace falta, Word

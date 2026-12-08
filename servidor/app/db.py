@@ -54,6 +54,24 @@ CREATE TABLE IF NOT EXISTS calibres  (nombre TEXT PRIMARY KEY);
 """
 
 
+COLUMNAS_VALIDACION = (
+    ("validacion", "validacion TEXT NOT NULL DEFAULT 'pendiente'"),
+    ("validado_por", "validado_por TEXT"),
+    ("fecha_validacion", "fecha_validacion TEXT"),
+    ("motivo_rechazo", "motivo_rechazo TEXT"),
+)
+
+
+def _migrar(conn):
+    """Agrega las columnas de validacion a una base anterior. Idempotente."""
+    existentes = {f[1] for f in conn.execute("PRAGMA table_info(etiquetas)")}
+    for nombre, ddl in COLUMNAS_VALIDACION:
+        if nombre not in existentes:
+            conn.execute("ALTER TABLE etiquetas ADD COLUMN " + ddl)
+    conn.execute("CREATE INDEX IF NOT EXISTS ix_etiquetas_validacion "
+                 "ON etiquetas (validacion, numero)")
+
+
 class Base(object):
     def __init__(self, ruta):
         self.ruta = ruta
@@ -64,6 +82,7 @@ class Base(object):
         try:
             conn.execute("PRAGMA journal_mode=WAL")
             conn.executescript(ESQUEMA)
+            _migrar(conn)
             conn.commit()
         finally:
             conn.close()
