@@ -168,3 +168,13 @@ Como probar:
 - El punto 1 de "Pendiente" queda reemplazado por: respaldo de servidor.db, prueba de
   integracion en instancia aparte, probar desde otra PC y poner url y token en config.ini.
 - NO ejecutar herramientas/probar_servidor.py contra el 8089 de produccion.
+
+## Operacion del servidor (2026-12-07)
+- Manual para terceros: docs/OPERACION.md (diagnostico, fallas, productos, respaldo, token, mudanza).
+- Herramientas: diagnostico_servidor.ps1, respaldar_servidor.py, estado_servidor.py,
+  maestros_servidor.py (alta/cambio/baja de productos sin reemplazar; sube maestros_version).
+- sembrar_servidor.py se niega si ya hay maestros (solo --forzar). No usarlo en produccion.
+- Respaldo: tarea BalgresRespaldo 02:00 a C:\Balgres\respaldo (14 copias, mismo disco C:).
+- Integracion real probada en instancia aparte (puerto 8090, C:\Balgres\prueba): OK.
+- Pendiente: nombre DNS para el servidor, copia de respaldo en otro equipo, validador nuevo
+  (necesita app.py viejo sin el net use), cambiar la clave de Administrador.
