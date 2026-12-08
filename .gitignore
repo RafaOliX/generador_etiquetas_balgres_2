@@ -9,3 +9,5 @@ data/
 config.ini
 ~$*
 .venv/
+*.env
+secretos/
