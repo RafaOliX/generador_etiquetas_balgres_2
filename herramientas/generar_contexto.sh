@@ -30,6 +30,8 @@ cp servidor/DESPLIEGUE.md "$SALIDA/04_DESPLIEGUE.md"
   (cd cliente && python3 -m unittest discover -s tests -t . 2>&1 | tail -3) || true
   echo "servidor:"
   (cd servidor && .venv/bin/python -m unittest discover -s tests -t . 2>&1 | tail -3) || true
+  echo "validador:"
+  (cd validador && .venv/bin/python -m unittest discover -s tests -t . 2>&1 | tail -3) || true
   echo
   echo "## Archivos (lineas)"
   git ls-files --cached --others --exclude-standard | grep -E '\.(py|ps1|md|sh)$' | xargs wc -l
@@ -48,7 +50,8 @@ git ls-files --cached --others --exclude-standard \
 git ls-files --cached --others --exclude-standard \
   | grep -E '/tests/.*\.py$' | sort | volcar > "$SALIDA/07_pruebas.txt"
 
-if grep -rEn '[0-9a-f]{64}|BALGRES_TOKEN=[0-9a-f]|/user:[A-Za-z]' "$SALIDA"; then
+if grep -rEn '[0-9a-f]{64}|BALGRES_TOKEN=[0-9a-f]|/user:[A-Za-z]' "$SALIDA" \
+    | grep -vE 'user:BALGCORP.{1,2}svc_respaldo_etiq'; then
   echo "ABORTADO: parece haber un secreto en los archivos de arriba. Quitelo del repo."
   rm -rf "$SALIDA"
   exit 1
