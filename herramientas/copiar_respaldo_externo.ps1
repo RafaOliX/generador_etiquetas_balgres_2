@@ -1,10 +1,12 @@
 # Copia C:\Balgres\respaldo al servidor 11 (respaldo fuera del 47).
 #   powershell -ExecutionPolicy Bypass -File herramientas\copiar_respaldo_externo.ps1
-# La credencial del 11 NO va aqui: se guarda una vez con cmdkey en la cuenta
-# que ejecuta la tarea programada. Sin /MIR: si el origen se borra, el destino se conserva.
+# Destino: recurso oculto ETIQUETAS_SELECCION$ del 11 (E:\Datos Informatica\ETIQUETAS_SELECCION).
+# Lo ejecuta la tarea BalgresRespaldoExterno como la cuenta local balgres_tarea. La credencial
+# del 11 (BALGCORP\svc_respaldo_etiq) NO va aqui: esta guardada con cmdkey en el perfil de
+# balgres_tarea. Sin /MIR: si el origen se borra, el destino se conserva.
 param(
   [string]$Origen = "C:\Balgres\respaldo",
-  [string]$Destino = "\\192.0.0.11\Datos Informatica\ETIQUETAS_SELECCION\respaldo_47",
+  [string]$Destino = '\\192.0.0.11\ETIQUETAS_SELECCION$\respaldo_47',
   [string]$Log = "C:\Balgres\datos\logs\respaldo_externo.log"
 )
 function Escribir($t) {

@@ -83,6 +83,26 @@ Get-ScheduledTaskInfo BalgresRespaldo | Select LastRunTime, LastTaskResult   # r
 Start-ScheduledTask BalgresRespaldo                                          # correr ahora
 Get-ChildItem C:\Balgres\respaldo -Filter servidor_*.db | Sort LastWriteTime | Select Name, Length
 ```
+Copia fuera del servidor: tarea `BalgresRespaldoExterno` a las 02:30, corre como la cuenta
+local `balgres_tarea` y copia `C:\Balgres\respaldo` a `\\192.0.0.11\ETIQUETAS_SELECCION$\respaldo_47`
+(en el 11: `E:\Datos Informatica\ETIQUETAS_SELECCION`, recurso oculto). La credencial del 11
+(`BALGCORP\svc_respaldo_etiq`, clave sin vencimiento) esta guardada con cmdkey en el perfil de
+`balgres_tarea`. Log: `C:\Balgres\datos\logs\respaldo_externo.log`.
+```powershell
+Get-ScheduledTaskInfo BalgresRespaldoExterno | Select LastRunTime, LastTaskResult   # 0 = bien
+Start-ScheduledTask BalgresRespaldoExterno                                          # correr ahora
+Get-Content C:\Balgres\datos\logs\respaldo_externo.log -Tail 5
+```
+Si cambia la clave de `svc_respaldo_etiq`, volver a guardarla (una linea a la vez):
+```powershell
+runas /user:$env:COMPUTERNAME\balgres_tarea "cmd /k cd /d C:\"
+# en la ventana nueva:
+cmdkey /delete:192.0.0.11
+cmdkey /add:192.0.0.11 /user:BALGCORP\svc_respaldo_etiq /pass
+dir "\\192.0.0.11\ETIQUETAS_SELECCION$"
+```
+Si cambia la clave de `balgres_tarea`, volver a registrar la tarea con la clave nueva.
+
 Restaurar (solo si la base esta danada o se perdio):
 ```powershell
 & $nssm stop BalgresApi
