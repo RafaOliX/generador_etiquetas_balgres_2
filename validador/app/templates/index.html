@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Balgres - Validacion de etiquetas</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;font-size:14px;background:#eef2f6;color:#2c3e50}
+header{background:#2c3e50;color:#fff;padding:10px 16px;font-size:20px;font-weight:bold}
+main{display:flex;gap:12px;padding:12px}
+#izq{flex:1;min-width:0;background:#fff;border-radius:6px;padding:10px}
+#der{width:280px;background:#fff;border-radius:6px;padding:12px;align-self:flex-start}
+.filtros{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px;align-items:center}
+.tabla{overflow:auto;max-height:calc(100vh - 170px)}
+table{border-collapse:collapse;width:100%}
+th,td{border:1px solid #d5dde5;padding:4px 6px;white-space:nowrap}
+th{background:#34495e;color:#fff;position:sticky;top:0}
+tbody tr:hover td{background:#f4f8fb;cursor:pointer}
+tr.sel td,tbody tr.sel:hover td{background:#d4edda}
+button{font-size:14px;padding:8px;border:0;border-radius:4px;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+.bloque{width:100%;margin-bottom:8px;color:#fff;font-weight:bold}
+.verde{background:#27ae60}.rojo{background:#c0392b}.azul{background:#2980b9}
+.gris{background:#7f8c8d}.naranja{background:#e67e22}
+.val{background:#dfe6ed;width:52px;font-weight:bold}.val.act{background:#27ae60;color:#fff}
+#msg{min-height:20px;margin-top:8px;font-weight:bold}
+.ok{color:#27ae60}.err{color:#c0392b}
+label{font-weight:bold;display:block;margin:10px 0 4px}
+input,select{font-size:14px;padding:5px;width:100%}
+.filtros input,.filtros select{width:auto}
+hr{border:0;border-top:1px solid #d5dde5;margin:12px 0}
+</style>
+</head>
+<body>
+<header>BALGRES - VALIDACION DE ETIQUETAS</header>
+<main>
+<section id="izq">
+ <div class="filtros">
+  <select id="vista">
+   <option value="pendientes">Pendientes</option>
+   <option value="validadas">Validadas</option>
+   <option value="rechazadas">Rechazadas</option>
+  </select>
+  <input id="producto" placeholder="Producto">
+  Desde <input id="desde" type="date"> Hasta <input id="hasta" type="date">
+  <button class="azul" id="btnBuscar">Buscar</button>
+  <span id="total"></span>
+ </div>
+ <div class="tabla"><table>
+  <thead><tr><th><input type="checkbox" id="todos"></th><th>Secuencia</th><th>Fecha</th>
+  <th>Producto</th><th>Formato</th><th>Empaque</th><th>Cajas</th><th>Metros</th>
+  <th>Calidad</th><th>Tono</th><th>Calibre</th><th>Selec</th><th>Turno</th>
+  <th>Validador</th><th>Motivo</th></tr></thead>
+  <tbody id="cuerpo"></tbody>
+ </table></div>
+</section>
+<aside id="der">
+ <label>Validador</label>
+ <div id="validadores">{% for v in validadores %}<button class="val" data-v="{{ v }}">{{ v }}</button> {% endfor %}</div>
+ <hr>
+ <button class="bloque verde" id="btnValidar" disabled>VALIDAR SELECCIONADAS</button>
+ <label for="motivo">Motivo del rechazo</label>
+ <input id="motivo" maxlength="300">
+ <button class="bloque rojo" id="btnRechazar" disabled style="margin-top:6px">RECHAZAR SELECCIONADAS</button>
+ <button class="bloque naranja" id="btnReabrir" disabled>REABRIR (A PENDIENTE)</button>
+ <hr>
+ <button class="bloque azul" id="btnPdf" disabled>ABRIR ETIQUETA</button>
+ <hr>
+ <label for="tipo">Reporte Excel (usa los filtros)</label>
+ <select id="tipo">
+  <option value="completo">Completo</option><option value="pendientes">Pendientes</option>
+  <option value="validados">Validados</option><option value="rechazados">Rechazados</option>
+  <option value="anuladas">Anuladas</option>
+ </select>
+ <button class="bloque gris" id="btnReporte" style="margin-top:6px">DESCARGAR REPORTE</button>
+ <hr>
+ <div><span id="contador">0</span> seleccionada(s)</div>
+ <div id="msg"></div>
+</aside>
+</main>
+<script>
+var validador = "", filas = [], sel = {};
+var $ = function (id) { return document.getElementById(id); };
+try { validador = localStorage.getItem("validador") || ""; } catch (e) {}
+var COLS = ["numero","fecha","producto","formato","empaque","num_cajas","metros_totales",
+            "calidad","tono","calibre","seleccionadora","turno","validado_por","motivo_rechazo"];
+
+function mensaje(t, ok) { $("msg").textContent = t; $("msg").className = ok ? "ok" : "err"; }
+function seleccionados() { return filas.filter(function (f) { return sel[f.numero]; }); }
+
+function refrescarBotones() {
+  var s = seleccionados(), pend = $("vista").value === "pendientes";
+  $("contador").textContent = s.length;
+  $("btnValidar").disabled = !(pend && validador && s.length);
+  $("btnRechazar").disabled = !(pend && validador && s.length);
+  $("btnReabrir").disabled = !(!pend && validador && s.length);
+  $("btnPdf").disabled = !(s.length === 1 && s[0].tiene_pdf);
+  document.querySelectorAll(".val").forEach(function (b) {
+    b.classList.toggle("act", b.dataset.v === validador);
+  });
+}
+
+function pintar() {
+  var cuerpo = $("cuerpo");
+  cuerpo.textContent = "";
+  filas.forEach(function (f) {
+    var tr = document.createElement("tr"), td = document.createElement("td");
+    var cb = document.createElement("input");
+    if (sel[f.numero]) tr.className = "sel";
+    cb.type = "checkbox"; cb.checked = !!sel[f.numero];
+    td.appendChild(cb); tr.appendChild(td);
+    COLS.forEach(function (c) {
+      var d = document.createElement("td");
+      d.textContent = f[c] == null ? "" : f[c];
+      tr.appendChild(d);
+    });
+    tr.onclick = function () { sel[f.numero] = !sel[f.numero]; pintar(); };
+    cuerpo.appendChild(tr);
+  });
+  $("todos").checked = filas.length > 0 && seleccionados().length === filas.length;
+  $("total").textContent = filas.length + " etiqueta(s)";
+  refrescarBotones();
+}
+
+function respuesta(r) {
+  return r.json().then(function (d) {
+    if (!r.ok) throw new Error(d.error || ("Error " + r.status));
+    return d;
+  });
+}
+
+function parametros() {
+  var p = new URLSearchParams();
+  ["producto", "desde", "hasta"].forEach(function (k) { if ($(k).value) p.set(k, $(k).value); });
+  return p;
+}
+
+function cargar() {
+  var p = parametros();
+  p.set("vista", $("vista").value);
+  fetch("/api/etiquetas?" + p).then(respuesta)
+    .then(function (d) { filas = d; sel = {}; pintar(); })
+    .catch(function (e) { mensaje(e.message, false); });
+}
+
+function accion(ruta, extra) {
+  var cuerpo = {validador: validador,
+                numeros: seleccionados().map(function (f) { return f.numero; })};
+  for (var k in extra) cuerpo[k] = extra[k];
+  fetch(ruta, {method: "POST", headers: {"Content-Type": "application/json"},
+               body: JSON.stringify(cuerpo)})
+    .then(respuesta)
+    .then(function (d) {
+      mensaje(d.actualizadas + " actualizada(s), " + d.sin_cambio + " sin cambio", true);
+      $("motivo").value = "";
+      cargar();
+    })
+    .catch(function (e) { mensaje(e.message, false); });
+}
+
+$("validadores").onclick = function (e) {
+  if (!e.target.dataset.v) return;
+  validador = e.target.dataset.v;
+  try { localStorage.setItem("validador", validador); } catch (x) {}
+  refrescarBotones();
+};
+$("todos").onclick = function () {
+  var v = this.checked;
+  filas.forEach(function (f) { sel[f.numero] = v; });
+  pintar();
+};
+$("btnValidar").onclick = function () { accion("/api/validar", {}); };
+$("btnRechazar").onclick = function () {
+  var m = $("motivo").value.trim();
+  if (!m) { mensaje("Escriba el motivo del rechazo", false); $("motivo").focus(); return; }
+  accion("/api/rechazar", {motivo: m});
+};
+$("btnReabrir").onclick = function () { accion("/api/reabrir", {}); };
+$("btnPdf").onclick = function () {
+  window.open("/etiqueta/" + seleccionados()[0].numero + "/pdf", "_blank");
+};
+$("btnReporte").onclick = function () {
+  window.location = "/reporte/" + $("tipo").value + "?" + parametros();
+};
+$("btnBuscar").onclick = cargar;
+$("vista").onchange = cargar;
+$("producto").onkeydown = function (e) { if (e.key === "Enter") cargar(); };
+cargar();
+</script>
+</body>
+</html>

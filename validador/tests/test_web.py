@@ -1,0 +1,118 @@
+# -*- coding: utf-8 -*-
+import io
+import unittest
+
+from openpyxl import load_workbook
+
+from app.api import ErrorApi
+from app.web import crear_app
+
+
+def fila(n):
+    return {"numero": n, "uid": "u%d" % n, "estado": "impresa",
+            "fecha": "2026-12-08 10:00:00", "producto": "ACACIA", "formato": "48X48",
+            "empaque": "BA", "num_cajas": 10, "metros_totales": 23.0, "calidad": "A",
+            "tono": 25, "calibre": "C", "seleccionadora": "15", "turno": "1",
+            "estacion": "PC-1", "validacion": "pendiente", "validado_por": None,
+            "fecha_validacion": None, "motivo_rechazo": None, "tiene_pdf": True}
+
+
+class ApiFalsa(object):
+    def __init__(self):
+        self.caida = False
+        self.filtros = None
+        self.validaciones = []
+
+    def etiquetas(self, **filtros):
+        if self.caida:
+            raise ErrorApi(503, "la API no responde")
+        self.filtros = filtros
+        return [fila(7641), fila(7640)]
+
+    def pdf(self, numero):
+        if numero != 7640:
+            raise ErrorApi(404, "la etiqueta no tiene PDF")
+        return b"%PDF-1.4 x"
+
+    def validar(self, numeros, resultado, validador, motivo=""):
+        self.validaciones.append((numeros, resultado, validador, motivo))
+        return {"actualizadas": len(numeros), "sin_cambio": 0}
+
+
+class TestWeb(unittest.TestCase):
+    def setUp(self):
+        self.api = ApiFalsa()
+        self.c = crear_app(self.api, ["01", "02"]).test_client()
+
+    def post(self, ruta, **cuerpo):
+        return self.c.post(ruta, json=cuerpo)
+
+    def test_index_muestra_validadores(self):
+        r = self.c.get("/")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn(b'data-v="02"', r.data)
+
+    def test_pendientes_filtra_impresas(self):
+        r = self.c.get("/api/etiquetas?producto=ACA")
+        self.assertEqual([f["numero"] for f in r.get_json()], [7641, 7640])
+        f = self.api.filtros
+        self.assertEqual((f["validacion"], f["estado"], f["producto"]),
+                         ("pendiente", "impresa", "ACA"))
+
+    def test_vista_invalida_400(self):
+        self.assertEqual(self.c.get("/api/etiquetas?vista=x").status_code, 400)
+
+    def test_validar(self):
+        r = self.post("/api/validar", validador="01", numeros=[7640, 7641])
+        self.assertEqual(r.get_json()["actualizadas"], 2)
+        self.assertEqual(self.api.validaciones, [([7640, 7641], "validada", "01", "")])
+
+    def test_validador_desconocido_400(self):
+        r = self.post("/api/validar", validador="99", numeros=[7640])
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(self.api.validaciones, [])
+
+    def test_numeros_invalidos_400(self):
+        self.assertEqual(self.post("/api/validar", validador="01", numeros=["x"]).status_code, 400)
+        self.assertEqual(self.post("/api/validar", validador="01", numeros=[]).status_code, 400)
+
+    def test_rechazo_exige_motivo(self):
+        self.assertEqual(self.post("/api/rechazar", validador="01", numeros=[7640]).status_code, 400)
+        r = self.post("/api/rechazar", validador="01", numeros=[7640], motivo=" tono mal ")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(self.api.validaciones[-1], ([7640], "rechazada", "01", "tono mal"))
+
+    def test_reabrir(self):
+        self.post("/api/reabrir", validador="02", numeros=[7640])
+        self.assertEqual(self.api.validaciones[-1][1:3], ("pendiente", "02"))
+
+    def test_pdf(self):
+        r = self.c.get("/etiqueta/7640/pdf")
+        self.assertEqual((r.status_code, r.mimetype, r.data),
+                         (200, "application/pdf", b"%PDF-1.4 x"))
+
+    def test_pdf_inexistente_404(self):
+        r = self.c.get("/etiqueta/1/pdf")
+        self.assertEqual(r.status_code, 404)
+        self.assertIn("error", r.get_json())
+
+    def test_api_caida_503(self):
+        self.api.caida = True
+        r = self.c.get("/api/etiquetas")
+        self.assertEqual(r.status_code, 503)
+        self.assertIn("no responde", r.get_json()["error"])
+
+    def test_reporte_xlsx(self):
+        r = self.c.get("/reporte/pendientes?desde=2026-12-01")
+        self.assertEqual(r.status_code, 200)
+        ws = load_workbook(io.BytesIO(r.data)).active
+        self.assertEqual(ws.max_row, 3)
+        self.assertEqual(ws["A1"].value, "Secuencia")
+        f = self.api.filtros
+        self.assertEqual((f["validacion"], f["estado"], f["desde"], f["limite"]),
+                         ("pendiente", "impresa", "2026-12-01", 5000))
+        self.assertEqual(self.c.get("/reporte/otro").status_code, 404)
+
+
+if __name__ == "__main__":
+    unittest.main()
