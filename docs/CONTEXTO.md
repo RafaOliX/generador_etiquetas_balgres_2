@@ -1,178 +1,156 @@
 # Contexto del proyecto: Generador de etiquetas Balgres v2
+Actualizado: 2026-12-08
 
 ## Objetivo
-Rehacer el sistema que genera etiquetas de paletas en una PC con Windows XP,
-eliminando duplicados de secuencia, saltos de numeracion y etiquetas que se
-imprimen pero no aparecen en el servidor. Debe funcionar aunque la WiFi falle.
+Rehacer el sistema que genera etiquetas de paletas en una PC con Windows XP, eliminando
+duplicados de secuencia, saltos de numeracion y etiquetas que se imprimen pero no aparecen
+en el servidor. Debe funcionar aunque la WiFi falle. Reemplazar el validador web viejo, que
+abria la base SQLite del servidor 3 por un recurso compartido.
 
 ## Estilo de trabajo que exige el usuario
-- Respuestas concisas y profesionales, sin introduccion ni conclusion, sin divagar.
+- Respuestas concisas y profesionales, sin introduccion ni conclusion.
 - No asumir: preguntar cuando falte un dato.
-- Codigo en bloques `cat > archivo <<'EOF'` listos para pegar en WSL, y decir que probar.
-- Parches sobre archivos existentes: verificar con assert/grep antes de reemplazar. El
-  usuario pega la salida de la terminal para confirmar.
-- Todo el cliente debe ser compatible con Python 3.4.4 (sin f-strings, sin
-  anotaciones de tipo, sin subprocess.run, sin typing, sin dataclasses).
-- Entorno de desarrollo: WSL (zsh), repo en ~/projects/work/generador_etiquetas_balgres_2
-  Repo viejo (solo referencia): ~/projects/work/Generador_Etiquetas_Balgres
-  Repo nuevo: github.com/RafaOliX/generador_etiquetas_balgres_2
-- Commits: Conventional Commits.
+- Codigo en bloques `cat > archivo <<'EOF'` listos para pegar en WSL; decir que probar y que salida esperar.
+- Parches verificados con assert/grep. El usuario pega la salida de la terminal para confirmar.
+- Bloques separados por equipo (WSL, 47, 11, 31, PC 69); no avanzar sin la salida del anterior.
+- Repo: ~/projects/work/generador_etiquetas_balgres_2 (github.com/RafaOliX/generador_etiquetas_balgres_2).
+  Repo viejo (solo referencia): ~/projects/work/Generador_Etiquetas_Balgres.
 
-## Entorno de produccion
-- PC de etiquetas: Windows XP (equipo de ~2002, Pentium, RAM posiblemente 4 GB: sin
-  confirmar), WiFi con dongle USB (inestable), impresora Canon por USB (a veces una
-  HP LaserJet P1102w). Misma PC controla una paletizadora/PLC: el programa debe consumir
-  poco y no bloquear la interfaz. Pantalla pequena (800x600).
-- Microsoft Word 2007 (plantilla .docx con content controls, se exporta a PDF).
-- SumatraPDF para imprimir en silencio (el .exe actual ya funciona en XP).
-- Una sola PC genera etiquetas. Operarios de ~70 anos: interfaz minima, sin decisiones.
-- Servidor viejo: 192.0.0.3 (Windows Server 2012), recurso compartido con
-  produccion_balgres.db (SQLite). Solo referencia.
-- Servidor nuevo: 192.0.0.47 (Windows Server 2025), Docker Engine (contenedores
-  Windows, imagen python:3.12-windowsservercore-ltsc2025). Se puede instalar ahi.
-  Puerto de la API: 8089 (libre). El validador web usa 8080.
-- Validador web (aparte, ya existe): hoy lee la base SQLite del servidor 3 y la bloquea.
-  En el diseno nuevo consumira la API; nunca abre la base.
-- En la red hay un proxy Squid (balgppxy): el cliente ignora cualquier proxy.
+## Equipos
+| Equipo | Rol |
+|---|---|
+| PC de etiquetas | Windows XP (~2002), WiFi por dongle USB (inestable), Canon USB (a veces HP LaserJet P1102w), Word 2007, SumatraPDF, pantalla 800x600. Controla tambien la paletizadora/PLC: el programa debe consumir poco. WORKGROUP. RAM/CPU sin confirmar |
+| 192.0.0.47 (BALGRES-SVRODOO) | Windows Server 2025, WORKGROUP. BalgresApi (8089), BalgresValidador (8081), respaldos. Tambien BalgresWeb (validador viejo, 8080), BalgresDocs, nginx (80) y VMs de Odoo: NO tocar |
+| 192.0.0.11 | Servidor de archivos del dominio. Recurso oculto ETIQUETAS_SELECCION$ = E:\Datos Informatica\ETIQUETAS_SELECCION (respaldo externo) |
+| 192.0.0.31 (SRVBALG) | Controlador de dominio BALGRES.CORP, NetBIOS BALGCORP |
+| 192.0.0.3 | Servidor viejo (Windows Server 2012) con produccion_balgres.db. Solo historico |
+| PC 69 (BALG-I5-7TH-RO) | Desarrollo: Windows 11 + WSL2 (zsh), Word 365 |
+| VM XP (por montar) | Compilacion y prueba del cliente |
 
-## Problemas del sistema viejo (diagnostico)
-Cada PC tenia su secuencia local y sincronizaba copiando archivos SQLite por WiFi.
-Datos de produccion_balgres.db (secuencia 7639 al momento del analisis): 4313 filas,
-7 secuencias duplicadas, 1290 numeros faltantes, sin indice unico, 61 registros con
-fecha 2011 (reloj de la PC mal). Volumen: promedio 29 etiquetas/dia, maximo 65/dia,
-maximo 12/hora. Maestros: 84 productos, 4 empaques (BA, WZ, CX, GO), 4 formatos,
-4 calidades, 3 calibres. Bugs viejos: botones muertos, "Sincronizar ahora" pisaba la
-base del servidor, "Reiniciar secuencia" solo tocaba la local.
+Red: proxy Squid (balgppxy). Cliente y validador ignoran el proxy (red local).
 
-## Decisiones tomadas
-### Arquitectura
+## Problemas del sistema viejo
+Cada PC tenia su secuencia local y sincronizaba copiando SQLite por WiFi. En produccion_balgres.db
+(secuencia 7639): 4313 filas, 7 secuencias duplicadas, 1290 numeros faltantes, sin indice unico,
+61 registros con fecha 2011 (reloj mal). Volumen: 29 etiquetas/dia promedio, 65/dia max, 12/hora max.
+Bugs: botones muertos, "Sincronizar ahora" pisaba la base del servidor, "Reiniciar secuencia" solo
+tocaba la local. El validador viejo (Flask, 8080) abria la base por \\192.0.0.3 con net use y una
+clave de Administrador escrita en el codigo.
+
+## Arquitectura
+    PC XP ---HTTP 8089 (X-Token)---> BalgresApi (FastAPI + SQLite, unico escritor de servidor.db)
+    Navegador --HTTP 8081--> BalgresValidador (Flask + waitress) --HTTP 127.0.0.1:8089--> BalgresApi
+    02:00 BalgresRespaldo (backup SQLite + PDF) -> C:\Balgres\respaldo (14 copias)
+    02:30 BalgresRespaldoExterno (robocopy, cuenta balgres_tarea) -> \\192.0.0.11\ETIQUETAS_SELECCION$\respaldo_47
+
+## Decisiones
+### General
 - Cliente: Python 3.4.4 + Tkinter + pywin32 + Word 2007, compilado con PyInstaller.
-- Servidor: Python 3.12 + FastAPI + SQLite (un solo escritor) en Docker.
-- Numeros por BLOQUES asignados por el servidor (500; se pide otro cuando quedan menos
-  de 150). La etiqueta NUNCA depende de la red; la red solo sincroniza despues.
-- Los numeros no usados nunca se reasignan automaticamente (huecos se marcan a mano).
-- NO hay reimpresion. Si falla Word o la impresora tras tomar el numero, el numero queda
-  `anulada` (se envia al servidor y figura como usado) y se genera una etiqueta nueva.
-- Estados: generada -> impresa | anulada. Pendiente de enviar = flags locales
-  (enviada, pdf_enviado). marcar_enviada(uid, estado) no pisa un cambio de estado.
-- Sin login. La estacion queda registrada en cada registro.
-- Sin Excel automatico. No se migra historico: solo se continua la secuencia
-  (primer_numero se fija con herramientas/sembrar_servidor.py en el corte).
-- Contrato de API: compartido/contrato_api.md (fuente de verdad).
+- Servidor: Python 3.14 + FastAPI + SQLite, nativo con NSSM. Docker en pausa.
+- Numeros por BLOQUES del servidor (500; se pide otro con menos de 150). La etiqueta NUNCA depende
+  de la red. Los numeros no usados nunca se reasignan (huecos se marcan a mano).
+- NO hay reimpresion: si falla Word o la impresora tras tomar el numero, queda `anulada`
+  (se envia y figura como usado) y se genera otra.
+- Estados: generada -> impresa | anulada. Pendiente de enviar = flags locales (enviada, pdf_enviado).
+- Sin login. La estacion queda en cada registro. Sin Excel automatico en el cliente.
+- No se migra historico: se continua la secuencia. primer_numero = 8000 (fijado; solo cambia antes del primer bloque).
+- compartido/contrato_api.md es la fuente de verdad.
 
 ### Reglas de negocio
 - Codigo de barras: *codigo_producto + empaque + calidad + tono(2 digitos)* (sin calibre).
-- Calidad B y C: tono fijo 50 y calibre "-". Calidad A y D: tono multiplo de 5 entre 5 y
-  100 y calibre obligatorio. Cajas 1 a 500. Seleccionadora 15 o 16. Turno 1 o 2.
-- Plantilla Word: controles por titulo <campo>_1 y <campo>_2 (secuencia, producto,
-  formato, empaque, calidad, tono, calibre, num_cajas, fecha, codigo, turno);
-  seleccionadora_1 es unica. 23 controles. Sin empaletador, supervisor ni observaciones.
-- PDF guardado como {numero:06d}.pdf. Impresora: la predeterminada de Windows.
+- Calidad B y C: tono 50 y calibre "-". A y D: tono multiplo de 5 (5-100) y calibre obligatorio.
+  Cajas 1-500. Seleccionadora 15 o 16. Turno 1 o 2.
+- Plantilla Word: controles <campo>_1 y <campo>_2 (secuencia, producto, formato, empaque, calidad,
+  tono, calibre, num_cajas, fecha, codigo, turno); seleccionadora_1 unica. 23 controles.
+- PDF {numero:06d}.pdf. Impresora: la predeterminada de Windows.
 
 ### Reloj
-- Fecha de la etiqueta sale de la PC. Desfase > 300 s respecto al servidor: el cliente
-  AVISA (franja roja), no bloquea. Operarios reportan a Sistemas para corregir la hora.
-- El servidor da hora_servidor en la zona BALGRES_ZONA (America/Caracas); un contenedor
-  Windows usa UTC por defecto y daria falso aviso. Verificado en prueba: desfase 1 s.
+- Fecha de la etiqueta = reloj de la PC. Desfase > 300 s con el servidor: franja roja, no bloquea.
+- hora_servidor en BALGRES_ZONA (America/Caracas).
 
 ### Maestros
-- Base local (meta "maestros") tiene prioridad sobre maestros_default.py (respaldo de
-  fabrica, migrado de la base vieja: 84 productos).
-- /v1/estado trae maestros_version; el cliente descarga /v1/maestros al arrancar y luego
-  solo con 120 s de inactividad. Maestros invalidos se descartan. Se aplican en caliente.
-- Codigos provisionales (Sistemas aun no define el codigo real): "-" (E000000X00,
-  ejemplo), TUY CAICO, TUY DARK, YARE DARK, MURETTO NERO, MURETTO GRIGIO, VERONA ARENA,
-  TUY BIANCO (E00000001 a E00000007). PRUEBA se mantiene.
-- Formato: se autocompleta segun el producto pero el operario puede cambiarlo.
-- Calibre: el operario escribe una letra A-Z (mayuscula automatica). Si es nueva, se
-  guarda en la base local (meta "calibres_locales") al imprimir con exito y se suma a la
-  lista. El servidor aun no los recibe.
+- Copia local (meta "maestros") con prioridad sobre maestros_default.py (84 productos de fabrica).
+- /v1/estado publica maestros_version; el cliente baja /v1/maestros al arrancar y luego con 120 s
+  de inactividad. Maestros invalidos se descartan. Se aplican en caliente.
+- Altas/cambios/bajas en el servidor con herramientas/maestros_servidor.py (sube la version).
+- Codigos provisionales: "-" (E000000X00), TUY CAICO, TUY DARK, YARE DARK, MURETTO NERO, MURETTO
+  GRIGIO, VERONA ARENA, TUY BIANCO (E00000001 a E00000007). PRUEBA se mantiene.
+- Formato autocompletado por producto, editable. Calibre: letra A-Z; las nuevas se guardan localmente
+  (meta "calibres_locales"); el servidor aun no las recibe.
 
-### Interfaz
-- Ventana maximizada, adaptable (grid con pesos), fuentes grandes.
-- PRODUCTO, FORMATO, EMPAQUE, CALIBRE: listas desplegables. CALIDAD: botones. TONO: - y +
-  de 5 en 5. CAJAS: escritas, con - y +. Metraje calculado visible.
-- SELECCIONADORA y TURNO se preguntan en cada GENERAR (primero seleccionadora, luego
-  turno). Cancelar no consume numero. Tras imprimir el formulario conserva los valores.
-- Validacion antes de preguntar; errores en franja roja bajo el boton, sin ventanas modales.
-- Word e impresion corren en hilo aparte. La barra superior solo muestra "Siguiente: N";
-  el estado de red va en texto gris pequeno abajo ("sync ok/--  pend  nums").
-- Cierre de emergencia Ctrl+Alt+Shift+F12; la X de la ventana no cierra.
+### Interfaz del cliente
+- Ventana maximizada, fuentes grandes. Listas: producto, formato, empaque, calibre. Calidad: botones.
+  Tono: - y + de 5 en 5. Cajas: escritas con - y +. Metraje visible.
+- Seleccionadora y turno se preguntan en cada GENERAR; cancelar no consume numero.
+- Validacion antes de preguntar; errores en franja roja. Word e impresion en hilo aparte.
+- Barra superior: "Siguiente: N". Estado de red en gris pequeno ("sync ok/--  pend  nums").
+- Cierre de emergencia Ctrl+Alt+Shift+F12; la X no cierra.
 
-### Servidor
-- servidor/app (FastAPI + SQLite). Variables de entorno obligatorias: BALGRES_TOKEN,
-  BALGRES_ZONA; BALGRES_DATA (carpeta de servidor.db y pdf/). Arranque:
-  uvicorn app.main:desde_entorno --factory --port 8089
-- 409 si el numero no pertenece a un bloque entregado a esa estacion. No cambiar
-  estacion.id en config.ini despues de recibir bloques.
-- Maestros del servidor se siembran con herramientas/sembrar_servidor.py desde
-  maestros_default.py (tambien fija el primer numero, solo antes del primer bloque).
+### Servidor (API)
+- servidor/app (db.py, main.py). Variables: BALGRES_TOKEN, BALGRES_ZONA, BALGRES_DATA.
+- 409 si el numero no pertenece a un bloque de esa estacion: no cambiar estacion.id en la PC.
 - PDF en {BALGRES_DATA}/pdf/AAAA/MM/{numero:06d}.pdf.
-- Despliegue actual: NATIVO en el 47 (ver servidor/DESPLIEGUE.md). El Dockerfile NO se ha probado.
+- Validacion: columnas validacion (pendiente|validada|rechazada), validado_por, fecha_validacion,
+  motivo_rechazo; migracion automatica al arrancar. Solo etiquetas `impresa` se validan.
+  Transiciones pendiente -> validada|rechazada y vuelta a pendiente. Rechazo exige motivo. Atomico.
 
-## Estado actual del repositorio
-Hecho y probado en WSL (cliente 79 pruebas, servidor 29 pruebas; integracion real
-cliente-servidor con herramientas/probar_servidor.py: bloque, etiqueta, PDF valido):
-- cliente/balgres_cliente: config, dominio, almacen, errores, logs, word, impresion,
-  servicio, api, sincronizador, maestros, maestros_default, formulario, interfaz.
-- cliente/main.py (punto de entrada), cliente/config.ini.ejemplo, plantilla y Sumatra.
-- servidor/app (db.py, main.py), servidor/tests, Dockerfile, DESPLIEGUE.md.
-- herramientas: verificar_plantilla, sembrar_bloque, sembrar_servidor, probar_interfaz,
-  probar_servidor (solo desarrollo).
-NO probado (requiere XP/Windows): Word, impresion, interfaz en XP, PyInstaller, Docker.
+### Validador
+- validador/ (Flask + waitress), servicio BalgresValidador 8081, DependOnService BalgresApi.
+  Variables: BALGRES_TOKEN, BALGRES_API_URL, BALGRES_PUERTO, BALGRES_VALIDADORES (defecto 01,02,03,04).
+- Solo habla con la API; el token queda en el servidor. Sin CDN. Sin login (como el viejo);
+  acceso limitado por firewall a 192.0.0.0/24.
+- Conserva: pendientes, filtro, validadores 01-04, validar, rechazar con motivo, abrir PDF, reportes
+  Excel. Agrega: filtros por fecha, vistas validadas/rechazadas, reabrir, reporte de anuladas.
+- Reportes: maximo 5000 filas por descarga. Historico anterior al corte: validador viejo (8080).
 
-Como probar:
-    cd cliente && python3 -m unittest discover -s tests -t .
-    cd servidor && .venv/bin/python -m unittest discover -s tests -t .
-    python3 herramientas/probar_interfaz.py [--sin-red] [--falla] [--reloj-mal]
-    python3 herramientas/verificar_plantilla.py cliente/plantilla_etiqueta.docx
+### Respaldo
+- Local: respaldar_servidor.py (API backup de SQLite + integrity_check), 14 copias + PDF nuevos.
+- Externo: copiar_respaldo_externo.ps1 (robocopy /E /XO, sin /MIR) como cuenta local balgres_tarea
+  (grupo S-1-5-32-559 para inicio por lotes) con credencial BALGCORP\svc_respaldo_etiq guardada con
+  cmdkey en su perfil. En el 11: recurso oculto ETIQUETAS_SELECCION$ (share Change, NTFS M).
 
-## Pendiente (actualizado 2026-12-08)
-1. Validador nuevo (en curso): API de lectura y validacion (GET /v1/etiquetas, GET
-   /v1/etiquetas/{n}/pdf, POST /v1/validaciones) y app Flask en el puerto 8081 al lado del
-   viejo (8080). Corte: cambiar proxy_pass de validador.balgres.corp en nginx de 8080 a 8081.
-   El viejo queda para consultar el historico anterior al corte.
-2. Respaldo fuera del servidor: copia de C:\Balgres\respaldo al servidor 11 (el 47 es
-   WORKGROUP: hace falta cuenta local en el 11 y carpeta compartida, p. ej. RespaldoEtiquetas).
-3. DNS etiquetas.balgres.corp -> 192.0.0.47 (AD); luego url y token en el config.ini de la PC.
-4. Corte en produccion: PC detenida, fijar primer_numero (hoy 8000, solo antes del primer bloque).
-5. Codigos reales de los productos provisionales (Sistemas).
-6. Servidor: calibres nuevos de los operarios, reporte de huecos.
-7. En pausa: boton "NO SALIO LA ETIQUETA"; build PyInstaller y prueba en XP; Docker
-   (docker.exe da "Acceso denegado" en el 47).
-8. Seguridad: cambiar la clave de Administrador (estaba escrita en app.py del validador viejo).
+## Estado actual (2026-12-08)
+Probado:
+- WSL: cliente 79 pruebas, servidor 40, validador 12. Integracion real cliente-servidor
+  (probar_servidor.py contra instancia local 8090) y validador en navegador contra esa instancia.
+- 47: BalgresApi y BalgresValidador en Running, endpoints de validacion activos, migracion aplicada,
+  base integra, 0 etiquetas, 0 bloques, maestros v1. Validador visible desde la PC 69 en http://192.0.0.47:8081.
+- Respaldo local y externo con LastTaskResult 0; copias presentes en el 11.
+NO probado: Word e impresion reales, interfaz en XP, PyInstaller, build y prueba en XP.
+
+## Lecciones de la instalacion
+- Un servicio ejecuta el codigo que cargo al arrancar: tras un git pull que toque servidor/ o
+  validador/ hay que reiniciar. Orden obligatorio: stop BalgresValidador, restart BalgresApi,
+  start BalgresValidador ("nssm restart BalgresApi" falla si el validador corre).
+- cmdkey guarda credenciales por usuario: guardarlas con runas como la cuenta que ejecuta la tarea.
+- Una tarea con usuario local necesita el derecho de inicio por lotes (error 2147943785):
+  grupo "Usuarios del registro de rendimiento" (S-1-5-32-559).
+- Dominio NetBIOS = BALGCORP (no BALGRES). Cuenta nueva del AD: desmarcar "debe cambiar la contrasena"
+  y marcar "nunca expira".
+- La raiz del recurso "Datos Informatica" no da acceso a la cuenta de servicio: por eso el recurso oculto propio.
+- Consolas del 11 y del 31 deben estar elevadas (sin elevar: Acceso denegado, registro Security ilegible).
+- Error 1219 en net use: la sesion ya tiene otra conexion al 11 con otro usuario; probar desde runas.
+
+## Pendiente
+1. PC 69: probar word.py e impresion.py reales (Word 365, impresora local) con etiqueta PRUEBA;
+   verificar_plantilla.py; medir segundos por etiqueta.
+2. VM XP: Python 3.4.4 32 bits, pywin32 compatible con 3.4, PyInstaller 3.4; build del cliente y
+   prueba con Word 2007, SumatraPDF y fuentes de codigo de barras.
+3. Cambios visuales del validador.
+4. DNS en el DC 31: etiquetas.balgres.corp y validador.balgres.corp -> 192.0.0.47.
+5. Corte: PC detenida, confirmar maximo del sistema viejo < 8000, config.ini de la PC (url, token,
+   estacion.id), nginx: proxy_pass de validador.balgres.corp de 8080 a 8081.
+6. Codigos reales de los productos provisionales (Sistemas).
+7. Servidor: recibir calibres nuevos de los operarios; reporte de huecos.
+8. Seguridad: cambiar la clave de Administrador del 192.0.0.3 (estaba en claro en app.py del
+   validador viejo, repo publico en GitHub) y poner ese repo en privado.
+9. En pausa: boton "NO SALIO LA ETIQUETA"; Docker (docker.exe da "Acceso denegado" en el 47).
 
 ## Riesgos abiertos
-- Word por etiqueta puede ser lento en una PC de 2002: medir; si hace falta, Word
-  residente con recuperacion automatica.
+- Word por etiqueta puede ser lento en una PC de 2002: medir; si hace falta, Word residente.
 - Sumatra confirma envio a la cola, no que la impresora haya impreso.
 - Si la PC pierde su base local con numeros sin reportar, quedan huecos.
-- Pywin32/PyInstaller con Python 3.4 en XP sin verificar.
+- pywin32/PyInstaller con Python 3.4 en XP sin verificar.
 - La zona horaria de la PC XP debe coincidir con BALGRES_ZONA o saldra el aviso de reloj.
-- Plantilla de produccion en la PC XP: comparar md5 con cliente/plantilla_etiqueta.docx
-  (certutil -hashfile ruta MD5 en XP; md5sum en WSL).
-- RAM y CPU de la PC XP sin confirmar.
-
-## Despliegue en 192.0.0.47 (2026-12-07)
-- Nativo, sin Docker: Python 3.14 en servidor\.venv, servicio NSSM BalgresApi (inicio
-  automatico), puerto 8089, firewall solo 192.0.0.0/24. Responde /v1/estado.
-- Datos en C:\Balgres\datos. Token en C:\Balgres\secretos\servidor.env (fuera del repo;
-  se roto una vez porque se pego en un chat).
-- Validador viejo intacto: 8080 (BalgresWeb) con nginx en 80.
-- Docker sin resolver: Docker Desktop ya no esta; el motor 29.10.1 quedo registrado pero
-  docker.exe da "Acceso denegado". Se retoma despues como tarea aparte.
-- primer_numero = 8000 (margen sobre ~7639). Solo se puede cambiar antes del primer
-  bloque. Reconfirmar el maximo del sistema viejo en el corte.
-- El punto 1 de "Pendiente" queda reemplazado por: respaldo de servidor.db, prueba de
-  integracion en instancia aparte, probar desde otra PC y poner url y token en config.ini.
-- NO ejecutar herramientas/probar_servidor.py contra el 8089 de produccion.
-
-## Operacion del servidor (2026-12-07)
-- Manual para terceros: docs/OPERACION.md (diagnostico, fallas, productos, respaldo, token, mudanza).
-- Herramientas: diagnostico_servidor.ps1, respaldar_servidor.py, estado_servidor.py,
-  maestros_servidor.py (alta/cambio/baja de productos sin reemplazar; sube maestros_version).
-- sembrar_servidor.py se niega si ya hay maestros (solo --forzar). No usarlo en produccion.
-- Respaldo: tarea BalgresRespaldo 02:00 a C:\Balgres\respaldo (14 copias, mismo disco C:).
-- Integracion real probada en instancia aparte (puerto 8090, C:\Balgres\prueba): OK.
-- Pendiente: nombre DNS para el servidor, copia de respaldo en otro equipo, validador nuevo
-  (necesita app.py viejo sin el net use), cambiar la clave de Administrador.
+- Plantilla de produccion en la PC XP: comparar md5 con cliente/plantilla_etiqueta.docx.
+- Restaurar un respaldo viejo puede hacer que el servidor olvide bloques ya entregados (ver OPERACION.md).
