@@ -42,7 +42,8 @@ class ApiFalsa(object):
 class TestWeb(unittest.TestCase):
     def setUp(self):
         self.api = ApiFalsa()
-        self.c = crear_app(self.api, ["01", "02"]).test_client()
+        self.c = crear_app(self.api, ["01", "02"], "123456", "s").test_client()
+        self.c.post("/entrar", data={"pin": "123456"})
 
     def post(self, ruta, **cuerpo):
         return self.c.post(ruta, json=cuerpo)
@@ -112,6 +113,52 @@ class TestWeb(unittest.TestCase):
         self.assertEqual((f["validacion"], f["estado"], f["desde"], f["limite"]),
                          ("pendiente", "impresa", "2026-12-01", 5000))
         self.assertEqual(self.c.get("/reporte/otro").status_code, 404)
+
+
+class TestPin(unittest.TestCase):
+    def setUp(self):
+        self.api = ApiFalsa()
+        self.c = crear_app(self.api, ["01"], "123456", "s").test_client()
+
+    def test_sin_sesion_redirige_y_api_401(self):
+        r = self.c.get("/")
+        self.assertEqual(r.status_code, 302)
+        self.assertTrue(r.headers["Location"].endswith("/entrar"))
+        for ruta in ("/api/etiquetas", "/etiqueta/7640/pdf", "/reporte/completo"):
+            self.assertEqual(self.c.get(ruta).status_code, 401, ruta)
+        self.assertEqual(self.c.post("/api/validar", json={}).status_code, 401)
+        self.assertIsNone(self.api.filtros)
+        self.assertEqual(self.api.validaciones, [])
+
+    def test_pin_correcto_abre(self):
+        r = self.c.post("/entrar", data={"pin": "123456"})
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(self.c.get("/").status_code, 200)
+        self.assertEqual(self.c.get("/api/etiquetas").status_code, 200)
+
+    def test_pin_malo_401(self):
+        self.assertEqual(self.c.post("/entrar", data={"pin": "000000"}).status_code, 401)
+        self.assertEqual(self.c.get("/api/etiquetas").status_code, 401)
+
+    def test_bloqueo_tras_5_fallos(self):
+        for _ in range(5):
+            self.c.post("/entrar", data={"pin": "mal"})
+        self.assertEqual(self.c.post("/entrar", data={"pin": "123456"}).status_code, 429)
+        self.assertEqual(self.c.get("/api/etiquetas").status_code, 401)
+
+    def test_salud_sin_pin(self):
+        self.assertEqual(self.c.get("/salud").status_code, 200)
+        self.api.caida = True
+        self.assertEqual(self.c.get("/salud").status_code, 503)
+
+    def test_salir_cierra_sesion(self):
+        self.c.post("/entrar", data={"pin": "123456"})
+        self.c.get("/salir")
+        self.assertEqual(self.c.get("/api/etiquetas").status_code, 401)
+
+    def test_pin_corto_no_arranca(self):
+        with self.assertRaises(ValueError):
+            crear_app(self.api, ["01"], "123", "s")
 
 
 if __name__ == "__main__":

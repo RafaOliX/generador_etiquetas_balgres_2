@@ -33,7 +33,7 @@ hr{border:0;border-top:1px solid #d5dde5;margin:12px 0}
 </style>
 </head>
 <body>
-<header>BALGRES - VALIDACION DE ETIQUETAS</header>
+<header>BALGRES - VALIDACION DE ETIQUETAS<a href="/salir" style="float:right;color:#fff;font-size:14px">Salir</a></header>
 <main>
 <section id="izq">
  <div class="filtros">
@@ -124,6 +124,7 @@ function pintar() {
 }
 
 function respuesta(r) {
+  if (r.status === 401) { window.location = "/entrar"; }
   return r.json().then(function (d) {
     if (!r.ok) throw new Error(d.error || ("Error " + r.status));
     return d;

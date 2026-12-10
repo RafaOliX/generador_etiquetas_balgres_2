@@ -1,11 +1,15 @@
 # -*- coding: utf-8 -*-
 """Validador web de etiquetas. Solo habla con la API; nunca abre la base."""
 
+import hashlib
+import hmac
 import io
 import os
-from datetime import datetime
+import threading
+import time
+from datetime import datetime, timedelta
 
-from flask import Flask, jsonify, render_template, request, send_file
+from flask import Flask, jsonify, redirect, render_template, request, send_file, session
 
 from .api import ClienteApi, ErrorApi
 from .reporte import xlsx
@@ -20,16 +24,71 @@ REPORTES = {
 }
 LIMITE_LISTA = 2000
 LIMITE_REPORTE = 5000
+PIN_MIN = 6
+INTENTOS_MAX = 5
+BLOQUEO_SEG = 300
+SESION_HORAS = 8
+LIBRES = ("entrar", "salud", "static")
 
 
-def crear_app(api, validadores):
+def crear_app(api, validadores, pin, secreto):
+    if len(pin) < PIN_MIN:
+        raise ValueError("El PIN debe tener al menos {} caracteres".format(PIN_MIN))
     app = Flask(__name__)
+    app.secret_key = hashlib.sha256(("balgres-sesion:" + secreto).encode("utf-8")).digest()
+    app.permanent_session_lifetime = timedelta(hours=SESION_HORAS)
+    app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax")
+    fallos = {}
+    candado = threading.Lock()
 
     def _error_api(e):
         codigo = e.codigo if 400 <= e.codigo < 600 else 502
         return jsonify({"error": e.texto}), codigo
 
     app.register_error_handler(ErrorApi, _error_api)
+
+    @app.before_request
+    def exigir_pin():
+        if request.endpoint in LIBRES or session.get("ok"):
+            return None
+        if request.path.startswith(("/api/", "/reporte/", "/etiqueta/")):
+            return jsonify({"error": "Sesion vencida. Ingrese el PIN."}), 401
+        return redirect("/entrar")
+
+    @app.route("/entrar", methods=["GET", "POST"])
+    def entrar():
+        if request.method == "GET":
+            return render_template("entrar.html", error="")
+        ip = request.remote_addr or "?"
+        ahora = time.time()
+        ok = hmac.compare_digest(request.form.get("pin", "").encode("utf-8"),
+                                 pin.encode("utf-8"))
+        with candado:
+            n, hasta = fallos.get(ip, (0, 0))
+            if hasta > ahora:
+                return render_template("entrar.html",
+                                       error="Demasiados intentos. Espere 5 minutos."), 429
+            if ok:
+                fallos.pop(ip, None)
+            else:
+                n += 1
+                fallos[ip] = (0, ahora + BLOQUEO_SEG) if n >= INTENTOS_MAX else (n, 0)
+        if not ok:
+            return render_template("entrar.html", error="PIN incorrecto"), 401
+        session.clear()
+        session.permanent = True
+        session["ok"] = True
+        return redirect("/")
+
+    @app.get("/salir")
+    def salir():
+        session.clear()
+        return redirect("/entrar")
+
+    @app.get("/salud")
+    def salud():
+        api.etiquetas(limite=1)
+        return jsonify({"ok": True})
 
     def _filtros_comunes():
         return {k: request.args.get(k, "").strip() for k in ("producto", "desde", "hasta")}
@@ -97,10 +156,13 @@ def crear_app(api, validadores):
 
 
 def desde_entorno():
-    if not os.environ.get("BALGRES_TOKEN"):
+    token = os.environ.get("BALGRES_TOKEN", "")
+    if not token:
         raise SystemExit("Falta la variable de entorno BALGRES_TOKEN")
-    api = ClienteApi(os.environ.get("BALGRES_API_URL", "http://127.0.0.1:8089"),
-                     os.environ["BALGRES_TOKEN"])
+    pin = os.environ.get("BALGRES_PIN", "")
+    if len(pin) < PIN_MIN:
+        raise SystemExit("BALGRES_PIN falta o tiene menos de {} caracteres".format(PIN_MIN))
+    api = ClienteApi(os.environ.get("BALGRES_API_URL", "http://127.0.0.1:8089"), token)
     validadores = [v.strip() for v in
                    os.environ.get("BALGRES_VALIDADORES", "01,02,03,04").split(",") if v.strip()]
-    return crear_app(api, validadores)
+    return crear_app(api, validadores, pin, token)

@@ -62,9 +62,9 @@ try {
 # --- Validador ---
 $val = "http://127.0.0.1:" + $PuertoValidador
 try {
-  $c = (Invoke-WebRequest ($val + "/") -UseBasicParsing -TimeoutSec 5).StatusCode
-  $null = Invoke-RestMethod ($val + "/api/etiquetas") -TimeoutSec 15
-  Ok ("Validador responde (pagina " + $c + ", lista de pendientes OK)")
+  $c = (Invoke-WebRequest ($val + "/entrar") -UseBasicParsing -TimeoutSec 5).StatusCode
+  $null = Invoke-RestMethod ($val + "/salud") -TimeoutSec 15
+  Ok ("Validador responde (pagina de PIN " + $c + ", enlace con la API OK)")
 } catch { Mal ("Validador falla: " + $_.Exception.Message) }
 
 # --- Base ---
