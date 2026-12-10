@@ -57,3 +57,26 @@ class ClienteApi(object):
         return self._llamar("POST", "/v1/validaciones", {
             "numeros": numeros, "resultado": resultado,
             "validador": validador, "motivo": motivo})
+
+    def maestros(self):
+        return self._llamar("GET", "/v1/maestros")
+
+    def cambios_maestros(self, limite=50):
+        return self._llamar("GET", "/v1/maestros/cambios", params={"limite": limite})
+
+    def agregar_producto(self, nombre, formato, codigo, operador):
+        return self._llamar("POST", "/v1/productos", {
+            "nombre": nombre, "formato": formato, "codigo": codigo, "operador": operador})
+
+    def cambiar_producto(self, nombre, operador, formato=None, codigo=None):
+        cuerpo = {"operador": operador}
+        if formato:
+            cuerpo["formato"] = formato
+        if codigo:
+            cuerpo["codigo"] = codigo
+        ruta = "/v1/productos/" + urllib.parse.quote(nombre, safe="")
+        return self._llamar("PUT", ruta, cuerpo)
+
+    def eliminar_producto(self, nombre, operador):
+        ruta = "/v1/productos/" + urllib.parse.quote(nombre, safe="")
+        return self._llamar("DELETE", ruta, params={"operador": operador})

@@ -161,5 +161,87 @@ class TestPin(unittest.TestCase):
             crear_app(self.api, ["01"], "123", "s")
 
 
+class ApiProductos(ApiFalsa):
+    def __init__(self):
+        ApiFalsa.__init__(self)
+        self.productos = []
+
+    def maestros(self):
+        return {"version": 3, "formatos": ["36X48", "48X48"], "empaques": [],
+                "calidades": [], "calibres": [],
+                "productos": [{"nombre": "ACACIA", "formato": "48X48", "codigo": "E1"}]}
+
+    def cambios_maestros(self, limite=50):
+        return [{"momento": "2026-12-09 10:00:00", "quien": "01", "accion": "agregar",
+                 "producto": "X", "antes": "", "despues": "formato=48X48 codigo=E1"}]
+
+    def agregar_producto(self, nombre, formato, codigo, operador):
+        self.productos.append(("agregar", nombre, formato, codigo, operador))
+        return {"nombre": nombre.upper(), "maestros_version": 4}
+
+    def cambiar_producto(self, nombre, operador, formato=None, codigo=None):
+        self.productos.append(("cambiar", nombre, formato, codigo, operador))
+        return {"nombre": nombre.upper(), "maestros_version": 4}
+
+    def eliminar_producto(self, nombre, operador):
+        if nombre == "ZZZ":
+            raise ErrorApi(404, "No existe el producto ZZZ")
+        self.productos.append(("eliminar", nombre, operador))
+        return {"nombre": nombre.upper(), "maestros_version": 4}
+
+
+class TestProductos(unittest.TestCase):
+    def setUp(self):
+        self.api = ApiProductos()
+        self.c = crear_app(self.api, ["01", "02"], "123456", "s").test_client()
+        self.c.post("/entrar", data={"pin": "123456"})
+
+    def post(self, ruta, **cuerpo):
+        return self.c.post(ruta, json=cuerpo)
+
+    def test_exige_sesion(self):
+        otro = crear_app(self.api, ["01"], "123456", "s").test_client()
+        self.assertEqual(otro.get("/productos").status_code, 302)
+        for ruta in ("/api/productos", "/api/productos/cambios"):
+            self.assertEqual(otro.get(ruta).status_code, 401, ruta)
+        self.assertEqual(otro.post("/api/productos/agregar", json={}).status_code, 401)
+        self.assertEqual(self.api.productos, [])
+
+    def test_pagina_y_lista(self):
+        r = self.c.get("/productos")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn(b'<option value="02">', r.data)
+        d = self.c.get("/api/productos").get_json()
+        self.assertEqual((d["version"], d["formatos"]), (3, ["36X48", "48X48"]))
+        self.assertEqual(d["productos"][0]["nombre"], "ACACIA")
+        self.assertEqual(self.c.get("/api/productos/cambios").get_json()[0]["quien"], "01")
+
+    def test_agregar(self):
+        r = self.post("/api/productos/agregar", validador="01", nombre=" nuevo ",
+                      formato="48X48", codigo="e1")
+        self.assertEqual(r.get_json()["maestros_version"], 4)
+        self.assertEqual(self.api.productos, [("agregar", "nuevo", "48X48", "e1", "01")])
+
+    def test_cambiar_manda_none_si_viene_vacio(self):
+        self.post("/api/productos/cambiar", validador="02", nombre="ACACIA",
+                  formato="36X48", codigo="")
+        self.assertEqual(self.api.productos, [("cambiar", "ACACIA", "36X48", None, "02")])
+
+    def test_eliminar_y_error_de_la_api(self):
+        self.post("/api/productos/eliminar", validador="01", nombre="ACACIA")
+        self.assertEqual(self.api.productos, [("eliminar", "ACACIA", "01")])
+        r = self.post("/api/productos/eliminar", validador="01", nombre="ZZZ")
+        self.assertEqual(r.status_code, 404)
+        self.assertIn("ZZZ", r.get_json()["error"])
+
+    def test_exige_operador_y_nombre(self):
+        for ruta in ("agregar", "cambiar", "eliminar"):
+            r = self.post("/api/productos/" + ruta, validador="99", nombre="X")
+            self.assertEqual(r.status_code, 400, ruta)
+            r = self.post("/api/productos/" + ruta, validador="01", nombre=" ")
+            self.assertEqual(r.status_code, 400, ruta)
+        self.assertEqual(self.api.productos, [])
+
+
 if __name__ == "__main__":
     unittest.main()

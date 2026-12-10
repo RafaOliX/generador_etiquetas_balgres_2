@@ -133,6 +133,9 @@ Remove-Variable h
 No hacer POST ni PUT a mano en produccion. No ejecutar herramientas\probar_servidor.py contra el 8089.
 
 ## 7. Productos (agregar, cambiar, eliminar)
+Pantalla (recomendado): validador web, enlace **Productos** (http://192.0.0.47:8081/productos). Elegir quien opera (01-04), editar formato o codigo en la fila y GUARDAR, o ELIMINAR (pide confirmacion). Producto nuevo en la franja superior. Debajo queda el historial de cambios (quien, cuando, valor anterior y nuevo). Mismas reglas que la consola y el mismo codigo.
+
+Por consola (alternativa; tambien deja historial, `historial` lo muestra):
 ```powershell
 & $py herramientas\maestros_servidor.py $db listar
 & $py herramientas\maestros_servidor.py $db agregar "NOMBRE NUEVO" 48X48 E670000B29
@@ -154,6 +157,19 @@ reiniciar nada. NO usar `sembrar_servidor.py --forzar` en produccion: reemplaza 
 ## 8. Validador web
 Direccion: http://192.0.0.47:8081 (despues del corte: http://validador.balgres.corp).
 
+Acceso: pide un PIN general (BALGRES_PIN en servidor.env, minimo 6 caracteres). La sesion dura 8 horas y hay boton Salir. 5 PIN erroneos desde una IP bloquean 5 minutos (reiniciar BalgresValidador lo libera). El PIN viaja sin cifrar por la LAN. /salud responde sin PIN y la usa el diagnostico. Sin BALGRES_PIN el servicio no arranca.
+
+Cambiar el PIN (lo escribe usted en la consola; no pegarlo en chats):
+```powershell
+$p = Read-Host "PIN nuevo (minimo 6 caracteres)"
+$l = @(Get-Content C:\Balgres\secretos\servidor.env | Where-Object { $_ -notmatch '^BALGRES_PIN=' }) + "BALGRES_PIN=$p"
+Set-Content -Encoding ASCII C:\Balgres\secretos\servidor.env $l
+$t = (Select-String -Path C:\Balgres\secretos\servidor.env -Pattern "^BALGRES_TOKEN=").Line.Substring(14)
+& $nssm set BalgresValidador AppEnvironmentExtra "BALGRES_TOKEN=$t" "BALGRES_API_URL=http://127.0.0.1:8089" "BALGRES_PUERTO=8081" "BALGRES_PIN=$p"
+Remove-Variable t, p, l
+& $nssm restart BalgresValidador
+```
+
 Uso:
 1. Elegir el validador (01 a 04). El navegador lo recuerda.
 2. Vista "Pendientes": etiquetas impresas sin validar, la mas nueva primero. Filtros por producto y fechas, boton Buscar.
@@ -169,7 +185,7 @@ pendiente; el rechazo exige motivo; si una etiqueta del lote no cumple, no cambi
 Cambiar la lista de validadores (AppEnvironmentExtra reemplaza TODAS las variables, incluir todas):
 ```powershell
 $t = (Select-String -Path C:\Balgres\secretos\servidor.env -Pattern "^BALGRES_TOKEN=").Line.Substring(14)
-& $nssm set BalgresValidador AppEnvironmentExtra "BALGRES_TOKEN=$t" "BALGRES_API_URL=http://127.0.0.1:8089" "BALGRES_PUERTO=8081" "BALGRES_VALIDADORES=01,02,03,04,05"
+& $nssm set BalgresValidador AppEnvironmentExtra "BALGRES_TOKEN=$t" "BALGRES_API_URL=http://127.0.0.1:8089" "BALGRES_PUERTO=8081" "BALGRES_PIN=$((Select-String -Path C:\Balgres\secretos\servidor.env -Pattern '^BALGRES_PIN=').Line.Substring(12))" "BALGRES_VALIDADORES=01,02,03,04,05"
 Remove-Variable t
 & $nssm restart BalgresValidador
 ```
@@ -262,7 +278,7 @@ $t = -join ($b | ForEach-Object { $_.ToString("x2") })
 (Get-Content C:\Balgres\secretos\servidor.env) -replace '^BALGRES_TOKEN=.*', "BALGRES_TOKEN=$t" |
   Set-Content -Encoding ASCII C:\Balgres\secretos\servidor.env
 & $nssm set BalgresApi AppEnvironmentExtra "BALGRES_TOKEN=$t" "BALGRES_ZONA=America/Caracas" "BALGRES_DATA=C:\Balgres\datos"
-& $nssm set BalgresValidador AppEnvironmentExtra "BALGRES_TOKEN=$t" "BALGRES_API_URL=http://127.0.0.1:8089" "BALGRES_PUERTO=8081"
+& $nssm set BalgresValidador AppEnvironmentExtra "BALGRES_TOKEN=$t" "BALGRES_API_URL=http://127.0.0.1:8089" "BALGRES_PUERTO=8081" "BALGRES_PIN=$((Select-String -Path C:\Balgres\secretos\servidor.env -Pattern '^BALGRES_PIN=').Line.Substring(12))"
 Remove-Variable t, b
 & $nssm stop BalgresValidador
 & $nssm restart BalgresApi
@@ -270,7 +286,7 @@ Remove-Variable t, b
 powershell -ExecutionPolicy Bypass -File herramientas\diagnostico_servidor.ps1
 ```
 AppEnvironmentExtra reemplaza todas las variables del servicio: si BalgresValidador tiene
-BALGRES_VALIDADORES, agregarla tambien. Luego copiar el token nuevo (abrir servidor.env) al
+BALGRES_VALIDADORES, agregarla tambien. BALGRES_PIN ya se lee de servidor.env. Luego copiar el token nuevo (abrir servidor.env) al
 config.ini de la PC de etiquetas. Mientras la PC tenga el token viejo recibe 401 y acumula
 pendientes (no pierde nada). Nunca pegar el token en chats, correos ni en el repositorio.
 

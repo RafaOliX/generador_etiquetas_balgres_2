@@ -71,9 +71,14 @@ Push-Location $repo\validador
 Pop-Location
 
 $t = (Select-String -Path C:\Balgres\secretos\servidor.env -Pattern "^BALGRES_TOKEN=").Line.Substring(14)
+# PIN del validador (minimo 6 caracteres). Al mudar, servidor.env ya lo trae.
+if (-not (Select-String -Path C:\Balgres\secretos\servidor.env -Pattern "^BALGRES_PIN=" -Quiet)) {
+  $p = Read-Host "PIN del validador"
+  Add-Content -Encoding ASCII C:\Balgres\secretos\servidor.env "BALGRES_PIN=$p"; Remove-Variable p
+}
 & $nssm install BalgresValidador "$repo\validador\.venv\Scripts\python.exe" "run.py"
 & $nssm set BalgresValidador AppDirectory "$repo\validador"
-& $nssm set BalgresValidador AppEnvironmentExtra "BALGRES_TOKEN=$t" "BALGRES_API_URL=http://127.0.0.1:8089" "BALGRES_PUERTO=8081"
+& $nssm set BalgresValidador AppEnvironmentExtra "BALGRES_TOKEN=$t" "BALGRES_API_URL=http://127.0.0.1:8089" "BALGRES_PUERTO=8081" "BALGRES_PIN=$((Select-String -Path C:\Balgres\secretos\servidor.env -Pattern '^BALGRES_PIN=').Line.Substring(12))"
 & $nssm set BalgresValidador AppStdout "C:\Balgres\datos\logs\validador.log"
 & $nssm set BalgresValidador AppStderr "C:\Balgres\datos\logs\validador_error.log"
 & $nssm set BalgresValidador DependOnService BalgresApi
@@ -84,7 +89,8 @@ New-NetFirewallRule -DisplayName "Balgres Validador 8081" -Direction Inbound -Pr
 (Invoke-WebRequest http://127.0.0.1:8081/ -UseBasicParsing).StatusCode    # 200
 Invoke-RestMethod http://127.0.0.1:8081/api/etiquetas                      # lista (vacia en base nueva)
 ```
-Variables: BALGRES_TOKEN, BALGRES_API_URL (defecto http://127.0.0.1:8089), BALGRES_PUERTO (defecto 8081),
+Variables: BALGRES_TOKEN, BALGRES_PIN (obligatoria, minimo 6 caracteres, vive en servidor.env),
+BALGRES_API_URL (defecto http://127.0.0.1:8089), BALGRES_PUERTO (defecto 8081),
 BALGRES_HOST (defecto 0.0.0.0), BALGRES_VALIDADORES (defecto 01,02,03,04).
 Por DependOnService, para reiniciar la API: stop validador, restart API, start validador.
 

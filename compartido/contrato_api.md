@@ -111,3 +111,29 @@ Cuerpo: `{"numeros": [7640, 7641], "resultado": "validada", "validador": "01", "
 `200` `{"actualizadas": 2, "sin_cambio": 0}`. Si una etiqueta ya tiene ese resultado, no cambia (`sin_cambio`).
 
 `409` y no se cambia ninguna cuando: algun numero no existe, alguna etiqueta no esta `impresa`, o el cambio no es permitido. Permitido: `pendiente -> validada|rechazada` y `validada|rechazada -> pendiente`.
+
+## Productos (maestros)
+
+Los usa la pantalla Productos del validador. Cada cambio sube `maestros_version` y queda en el historial, en la misma transaccion. `operador` identifica a quien hizo el cambio (maximo 20 caracteres). Nombre y codigo se guardan en mayusculas.
+
+## POST /v1/productos
+
+Cuerpo: `{"nombre": "MONT GRIS", "formato": "48X48", "codigo": "E675110B29", "operador": "01"}`
+
+`200` `{"nombre": "MONT GRIS", "maestros_version": 4}`
+
+`400` formato inexistente o codigo con caracteres fuera de A-Z, 0-9 y guion. `409` el producto ya existe o el codigo ya lo usa otro.
+
+## PUT /v1/productos/{nombre}
+
+Cuerpo: `{"formato": "36X48", "codigo": "E670001B29", "operador": "01"}`. `formato` y `codigo` son opcionales, pero debe venir al menos uno.
+
+`200` `{"nombre": "...", "maestros_version": 5}`. Si no cambia nada, la version no sube. `404` no existe. `400` y `409` como arriba.
+
+## DELETE /v1/productos/{nombre}?operador=01
+
+`200` `{"nombre": "...", "maestros_version": 6}`. `404` no existe. `409` si es el ultimo producto. Las etiquetas ya generadas se conservan.
+
+## GET /v1/maestros/cambios
+
+Query `limite` (1 a 500, 50 por defecto). `200` lista, la mas nueva primero, de `{momento, quien, accion, producto, antes, despues}`. `accion`: `agregar` | `cambiar` | `eliminar`.

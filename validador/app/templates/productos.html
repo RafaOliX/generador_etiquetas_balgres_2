@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Balgres - Productos</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;font-size:14px;background:#eef2f6;color:#2c3e50}
+header{background:#2c3e50;color:#fff;padding:10px 16px;font-size:20px;font-weight:bold}
+header a{color:#fff;font-size:14px;margin-left:14px}
+main{padding:12px;max-width:1000px;margin:0 auto}
+.caja{background:#fff;border-radius:6px;padding:10px;margin-bottom:12px}
+.barra{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.tabla{overflow:auto;max-height:calc(100vh - 340px);min-height:200px;margin-top:8px}
+table{border-collapse:collapse;width:100%}
+th,td{border:1px solid #d5dde5;padding:4px 6px;white-space:nowrap}
+th{background:#34495e;color:#fff;position:sticky;top:0}
+tr.mod td{background:#fff3cd}
+button{font-size:14px;padding:7px 12px;border:0;border-radius:4px;cursor:pointer;color:#fff;font-weight:bold}
+button:disabled{opacity:.4;cursor:default}
+.verde{background:#27ae60}.rojo{background:#c0392b}
+input,select{font-size:14px;padding:5px}
+#msg{min-height:20px;margin-top:8px;font-weight:bold}
+.ok{color:#27ae60}.err{color:#c0392b}
+.nota{color:#7f8c8d;font-size:13px}
+</style>
+</head>
+<body>
+<header>BALGRES - PRODUCTOS
+ <span style="float:right"><a href="/">Validacion</a><a href="/salir">Salir</a></span></header>
+<main>
+ <div class="caja">
+  <div class="barra">
+   <label><b>Opera</b>
+    <select id="operador"><option value="">Seleccione</option>{% for v in validadores %}<option value="{{ v }}">{{ v }}</option>{% endfor %}</select></label>
+   <span>Version de maestros: <b id="version">-</b></span>
+   <input id="buscar" placeholder="Buscar producto" style="margin-left:auto">
+  </div>
+  <div class="barra" style="margin-top:10px">
+   <b>Producto nuevo</b>
+   <input id="nNombre" placeholder="Nombre" maxlength="100">
+   <select id="nFormato"></select>
+   <input id="nCodigo" placeholder="Codigo (A-Z, 0-9, -)" maxlength="40">
+   <button class="verde" id="btnAgregar">AGREGAR</button>
+  </div>
+  <div id="msg"></div>
+  <div class="nota">Los cambios llegan a la PC de etiquetas en unos 2-3 minutos (cuando el operario deja de tocar la pantalla) o al reiniciar el programa.</div>
+ </div>
+ <div class="caja">
+  <span id="total"></span>
+  <div class="tabla"><table>
+   <thead><tr><th>Producto</th><th>Formato</th><th>Codigo</th><th></th></tr></thead>
+   <tbody id="cuerpo"></tbody>
+  </table></div>
+ </div>
+ <div class="caja">
+  <b>Ultimos cambios</b>
+  <div class="tabla" style="max-height:240px;min-height:0"><table>
+   <thead><tr><th>Fecha</th><th>Quien</th><th>Accion</th><th>Producto</th><th>Antes</th><th>Despues</th></tr></thead>
+   <tbody id="cambios"></tbody>
+  </table></div>
+ </div>
+</main>
+<script>
+var datos = {version: 0, productos: [], formatos: []}, operador = "";
+var AVISO = "La PC de etiquetas lo recibira en unos 2-3 minutos.";
+var $ = function (id) { return document.getElementById(id); };
+try { operador = localStorage.getItem("validador") || ""; } catch (e) {}
+$("operador").value = operador;
+
+function mensaje(t, ok) { $("msg").textContent = t; $("msg").className = ok ? "ok" : "err"; }
+function respuesta(r) {
+  if (r.status === 401) { window.location = "/entrar"; }
+  return r.json().then(function (d) {
+    if (!r.ok) throw new Error(d.error || ("Error " + r.status));
+    return d;
+  });
+}
+function enviar(ruta, cuerpo) {
+  cuerpo.validador = operador;
+  return fetch(ruta, {method: "POST", headers: {"Content-Type": "application/json"},
+                      body: JSON.stringify(cuerpo)}).then(respuesta);
+}
+function hayOperador() {
+  if (!operador) { mensaje("Seleccione quien opera", false); return false; }
+  return true;
+}
+function celda(tr, nodo) {
+  var td = document.createElement("td");
+  td.appendChild(nodo);
+  tr.appendChild(td);
+}
+function texto(tr, t) { celda(tr, document.createTextNode(t == null ? "" : t)); }
+function opciones(sel, valores, actual) {
+  sel.textContent = "";
+  valores.forEach(function (v) {
+    var o = document.createElement("option");
+    o.value = v; o.textContent = v;
+    sel.appendChild(o);
+  });
+  if (actual) sel.value = actual;
+}
+
+function pintar() {
+  var q = $("buscar").value.trim().toUpperCase();
+  var lista = datos.productos.filter(function (p) { return p.nombre.indexOf(q) !== -1; });
+  var cuerpo = $("cuerpo");
+  cuerpo.textContent = "";
+  lista.forEach(function (p) {
+    var tr = document.createElement("tr");
+    texto(tr, p.nombre);
+    var sf = document.createElement("select");
+    opciones(sf, datos.formatos, p.formato);
+    var ic = document.createElement("input");
+    ic.value = p.codigo; ic.maxLength = 40;
+    var bg = document.createElement("button");
+    bg.textContent = "Guardar"; bg.className = "verde"; bg.disabled = true;
+    var be = document.createElement("button");
+    be.textContent = "Eliminar"; be.className = "rojo"; be.style.marginLeft = "6px";
+    function cambio() {
+      ic.value = ic.value.toUpperCase();
+      var dif = sf.value !== p.formato || ic.value.trim() !== p.codigo;
+      bg.disabled = !dif;
+      tr.className = dif ? "mod" : "";
+    }
+    sf.onchange = cambio;
+    ic.oninput = cambio;
+    bg.onclick = function () {
+      if (!hayOperador()) return;
+      enviar("/api/productos/cambiar", {nombre: p.nombre, formato: sf.value,
+                                        codigo: ic.value.trim()})
+        .then(function () { mensaje("Guardado: " + p.nombre + ". " + AVISO, true); cargar(); })
+        .catch(function (e) { mensaje(e.message, false); });
+    };
+    be.onclick = function () {
+      if (!hayOperador()) return;
+      if (!confirm("Eliminar el producto " + p.nombre + "?\nDejara de aparecer en la PC de " +
+                   "etiquetas. Sus etiquetas ya generadas se conservan.")) return;
+      enviar("/api/productos/eliminar", {nombre: p.nombre})
+        .then(function () { mensaje("Eliminado: " + p.nombre + ". " + AVISO, true); cargar(); })
+        .catch(function (e) { mensaje(e.message, false); });
+    };
+    celda(tr, sf);
+    celda(tr, ic);
+    var td = document.createElement("td");
+    td.appendChild(bg); td.appendChild(be);
+    tr.appendChild(td);
+    cuerpo.appendChild(tr);
+  });
+  $("total").textContent = lista.length + " de " + datos.productos.length + " producto(s)";
+}
+
+function pintarCambios(filas) {
+  var cuerpo = $("cambios");
+  cuerpo.textContent = "";
+  filas.forEach(function (f) {
+    var tr = document.createElement("tr");
+    ["momento", "quien", "accion", "producto", "antes", "despues"].forEach(function (c) {
+      texto(tr, f[c]);
+    });
+    cuerpo.appendChild(tr);
+  });
+}
+
+function cargar() {
+  fetch("/api/productos").then(respuesta).then(function (d) {
+    datos = d;
+    $("version").textContent = d.version;
+    opciones($("nFormato"), d.formatos, $("nFormato").value);
+    pintar();
+  }).catch(function (e) { mensaje(e.message, false); });
+  fetch("/api/productos/cambios").then(respuesta).then(pintarCambios)
+    .catch(function (e) { mensaje(e.message, false); });
+}
+
+$("operador").onchange = function () {
+  operador = this.value;
+  try { localStorage.setItem("validador", operador); } catch (x) {}
+};
+$("nCodigo").oninput = function () { this.value = this.value.toUpperCase(); };
+$("nNombre").oninput = function () { this.value = this.value.toUpperCase(); };
+$("buscar").oninput = pintar;
+$("btnAgregar").onclick = function () {
+  if (!hayOperador()) return;
+  var nombre = $("nNombre").value.trim();
+  enviar("/api/productos/agregar", {nombre: nombre, formato: $("nFormato").value,
+                                    codigo: $("nCodigo").value.trim()})
+    .then(function () {
+      mensaje("Agregado: " + nombre + ". " + AVISO, true);
+      $("nNombre").value = ""; $("nCodigo").value = "";
+      cargar();
+    })
+    .catch(function (e) { mensaje(e.message, false); });
+};
+cargar();
+</script>
+</body>
+</html>

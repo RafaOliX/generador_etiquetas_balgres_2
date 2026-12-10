@@ -51,6 +51,15 @@ CREATE TABLE IF NOT EXISTS empaques (
 CREATE TABLE IF NOT EXISTS formatos  (nombre TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS calidades (nombre TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS calibres  (nombre TEXT PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS cambios_maestros (
+    id       INTEGER PRIMARY KEY AUTOINCREMENT,
+    momento  TEXT NOT NULL,
+    quien    TEXT NOT NULL,
+    accion   TEXT NOT NULL,
+    producto TEXT NOT NULL,
+    antes    TEXT NOT NULL,
+    despues  TEXT NOT NULL
+);
 """
 
 

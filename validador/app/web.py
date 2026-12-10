@@ -152,6 +152,49 @@ def crear_app(api, validadores, pin, secreto):
                          mimetype="application/vnd.openxmlformats-officedocument"
                                   ".spreadsheetml.sheet")
 
+    @app.get("/productos")
+    def pagina_productos():
+        return render_template("productos.html", validadores=validadores)
+
+    @app.get("/api/productos")
+    def productos():
+        m = api.maestros()
+        return jsonify({"version": m["version"], "productos": m["productos"],
+                        "formatos": m["formatos"]})
+
+    @app.get("/api/productos/cambios")
+    def cambios_productos():
+        return jsonify(api.cambios_maestros(50))
+
+    def _producto(accion):
+        d = request.get_json(silent=True) or {}
+        operador = str(d.get("validador", ""))
+        if operador not in validadores:
+            return jsonify({"error": "Seleccione quien opera"}), 400
+        nombre = str(d.get("nombre", "")).strip()
+        if not nombre:
+            return jsonify({"error": "Falta el nombre del producto"}), 400
+        formato = str(d.get("formato", "")).strip()
+        codigo = str(d.get("codigo", "")).strip()
+        if accion == "agregar":
+            return jsonify(api.agregar_producto(nombre, formato, codigo, operador))
+        if accion == "cambiar":
+            return jsonify(api.cambiar_producto(nombre, operador, formato or None,
+                                                codigo or None))
+        return jsonify(api.eliminar_producto(nombre, operador))
+
+    @app.post("/api/productos/agregar")
+    def producto_agregar():
+        return _producto("agregar")
+
+    @app.post("/api/productos/cambiar")
+    def producto_cambiar():
+        return _producto("cambiar")
+
+    @app.post("/api/productos/eliminar")
+    def producto_eliminar():
+        return _producto("eliminar")
+
     return app
 
 

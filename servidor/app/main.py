@@ -13,6 +13,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from . import productos as catalogo
 from .db import Base, leer_maestros, leer_meta
 
 VERSION_API = "1"
@@ -58,6 +59,19 @@ class PedidoValidacion(BaseModel):
     resultado: str = Field(pattern=r"^(validada|rechazada|pendiente)$")
     validador: str = Field(min_length=1, max_length=20)
     motivo: str = Field(default="", max_length=300)
+
+
+class PedidoProducto(BaseModel):
+    nombre: str = Field(min_length=1, max_length=100)
+    formato: str = Field(min_length=1, max_length=20)
+    codigo: str = Field(min_length=1, max_length=40)
+    operador: str = Field(min_length=1, max_length=20)
+
+
+class CambioProducto(BaseModel):
+    formato: str | None = Field(default=None, max_length=20)
+    codigo: str | None = Field(default=None, max_length=40)
+    operador: str = Field(min_length=1, max_length=20)
 
 
 def crear_app(ruta_db, dir_pdf, token, zona):
@@ -176,6 +190,31 @@ def crear_app(ruta_db, dir_pdf, token, zona):
         with db.tx() as c:
             c.execute("UPDATE etiquetas SET pdf_path = ? WHERE uid = ?", (ruta, uid))
         return {"uid": uid, "bytes": len(cuerpo)}
+
+    def _producto(fn, *args):
+        try:
+            return fn(db, *args)
+        except catalogo.ErrorProducto as e:
+            raise ErrorApi(e.codigo, str(e))
+
+    @app.post("/v1/productos", dependencies=[Depends(verificar)])
+    def crear_producto(p: PedidoProducto):
+        v = _producto(catalogo.agregar, p.nombre, p.formato, p.codigo, p.operador, ahora())
+        return {"nombre": p.nombre.strip().upper(), "maestros_version": v}
+
+    @app.put("/v1/productos/{nombre}", dependencies=[Depends(verificar)])
+    def cambiar_producto(nombre: str, p: CambioProducto):
+        v = _producto(catalogo.cambiar, nombre, p.formato, p.codigo, p.operador, ahora())
+        return {"nombre": nombre.strip().upper(), "maestros_version": v}
+
+    @app.delete("/v1/productos/{nombre}", dependencies=[Depends(verificar)])
+    def eliminar_producto(nombre: str, operador: str = Query(min_length=1, max_length=20)):
+        v = _producto(catalogo.eliminar, nombre, operador, ahora())
+        return {"nombre": nombre.strip().upper(), "maestros_version": v}
+
+    @app.get("/v1/maestros/cambios", dependencies=[Depends(verificar)])
+    def cambios_maestros(limite: int = Query(50, ge=1, le=500)):
+        return catalogo.listar_cambios(db, limite)
 
     def _metros(empaques, empaque, cajas):
         d = empaques.get(empaque)

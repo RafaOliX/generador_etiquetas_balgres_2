@@ -58,6 +58,13 @@ try {
   Mal ("GET /v1/etiquetas falla: " + $_.Exception.Message +
        " | si es 405: la API corre codigo viejo -> reinicio ordenado (OPERACION.md seccion 5)")
 }
+try {
+  $null = Invoke-RestMethod ($api + "/v1/maestros/cambios?limite=1") -Headers $cab -TimeoutSec 5
+  Ok "API con endpoints de productos (GET /v1/maestros/cambios)"
+} catch {
+  Mal ("GET /v1/maestros/cambios falla: " + $_.Exception.Message +
+       " | si es 404: la API corre codigo viejo -> reinicio ordenado (OPERACION.md seccion 5)")
+}
 
 # --- Validador ---
 $val = "http://127.0.0.1:" + $PuertoValidador

@@ -102,6 +102,10 @@ clave de Administrador escrita en el codigo.
 - Conserva: pendientes, filtro, validadores 01-04, validar, rechazar con motivo, abrir PDF, reportes
   Excel. Agrega: filtros por fecha, vistas validadas/rechazadas, reabrir, reporte de anuladas.
 - Reportes: maximo 5000 filas por descarga. Historico anterior al corte: validador viejo (8080).
+- PIN general (BALGRES_PIN, minimo 6): sesion de 8 h, bloqueo de 5 min tras 5 fallos por IP. Sin cifrado (HTTP).
+  /salud sin PIN para el diagnostico. El selector 01-04 sigue siendo por confianza.
+- Pantalla Productos (/productos): alta, cambio y baja con el mismo PIN. API POST/PUT/DELETE /v1/productos,
+  GET /v1/maestros/cambios (historial en la tabla cambios_maestros). Empaques, formatos y calidades siguen sin herramienta.
 
 ### Respaldo
 - Local: respaldar_servidor.py (API backup de SQLite + integrity_check), 14 copias + PDF nuevos.
