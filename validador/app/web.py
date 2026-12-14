@@ -14,7 +14,12 @@ from flask import Flask, jsonify, redirect, render_template, request, send_file,
 from .api import ClienteApi, ErrorApi
 from .reporte import xlsx
 
-VISTAS = {"pendientes": "pendiente", "validadas": "validada", "rechazadas": "rechazada"}
+VISTAS = {
+    "pendientes": {"validacion": "pendiente", "estado": "impresa"},
+    "validadas": {"validacion": "validada", "estado": "impresa"},
+    "rechazadas": {"validacion": "rechazada", "estado": "impresa"},
+    "anuladas": {"estado": "anulada"},
+}
 REPORTES = {
     "completo": {},
     "pendientes": {"validacion": "pendiente", "estado": "impresa"},
@@ -103,7 +108,7 @@ def crear_app(api, validadores, pin, secreto):
         if vista not in VISTAS:
             return jsonify({"error": "vista invalida"}), 400
         filtros = _filtros_comunes()
-        filtros.update(validacion=VISTAS[vista], estado="impresa", limite=LIMITE_LISTA)
+        filtros.update(VISTAS[vista], limite=LIMITE_LISTA)
         return jsonify(api.etiquetas(**filtros))
 
     def _accion(resultado):

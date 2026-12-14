@@ -41,6 +41,7 @@ hr{border:0;border-top:1px solid #d5dde5;margin:12px 0}
    <option value="pendientes">Pendientes</option>
    <option value="validadas">Validadas</option>
    <option value="rechazadas">Rechazadas</option>
+   <option value="anuladas">Anuladas</option>
   </select>
   <input id="producto" placeholder="Producto">
   Desde <input id="desde" type="date"> Hasta <input id="hasta" type="date">
@@ -90,11 +91,12 @@ function mensaje(t, ok) { $("msg").textContent = t; $("msg").className = ok ? "o
 function seleccionados() { return filas.filter(function (f) { return sel[f.numero]; }); }
 
 function refrescarBotones() {
-  var s = seleccionados(), pend = $("vista").value === "pendientes";
+  var s = seleccionados(), vista = $("vista").value, pend = vista === "pendientes";
+  var revisada = vista === "validadas" || vista === "rechazadas";
   $("contador").textContent = s.length;
   $("btnValidar").disabled = !(pend && validador && s.length);
   $("btnRechazar").disabled = !(pend && validador && s.length);
-  $("btnReabrir").disabled = !(!pend && validador && s.length);
+  $("btnReabrir").disabled = !(revisada && validador && s.length);
   $("btnPdf").disabled = !(s.length === 1 && s[0].tiene_pdf);
   document.querySelectorAll(".val").forEach(function (b) {
     b.classList.toggle("act", b.dataset.v === validador);

@@ -60,6 +60,11 @@ class TestWeb(unittest.TestCase):
         self.assertEqual((f["validacion"], f["estado"], f["producto"]),
                          ("pendiente", "impresa", "ACA"))
 
+    def test_anuladas_no_filtra_validacion(self):
+        self.assertEqual(self.c.get("/api/etiquetas?vista=anuladas").status_code, 200)
+        self.assertEqual(self.api.filtros["estado"], "anulada")
+        self.assertNotIn("validacion", self.api.filtros)
+
     def test_vista_invalida_400(self):
         self.assertEqual(self.c.get("/api/etiquetas?vista=x").status_code, 400)
 

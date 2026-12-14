@@ -175,6 +175,7 @@ Uso:
 2. Vista "Pendientes": etiquetas impresas sin validar, la mas nueva primero. Filtros por producto y fechas, boton Buscar.
 3. Marcar filas (clic en la fila o casilla) y VALIDAR; para RECHAZAR escribir antes el motivo.
 4. Vistas "Validadas" y "Rechazadas": REABRIR devuelve las marcadas a pendiente (para corregir un error).
+   Vista "Anuladas": solo consulta; normalmente no tienen PDF.
 5. ABRIR ETIQUETA (una sola fila marcada) muestra el PDF.
 6. Reporte Excel: completo, pendientes, validados, rechazados o anuladas, con los filtros puestos.
    Maximo 5000 filas por descarga: para mas, filtrar por fechas.
