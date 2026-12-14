@@ -7,7 +7,7 @@ import configparser
 
 DEFECTOS = {
     "servidor": {
-        "url": "http://192.0.0.47:8080",
+        "url": "http://192.0.0.47:8089",
         "token": "",
         "timeout": "3",
     },

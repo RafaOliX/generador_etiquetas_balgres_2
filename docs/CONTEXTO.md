@@ -120,7 +120,13 @@ Probado:
 - 47: BalgresApi y BalgresValidador en Running, endpoints de validacion activos, migracion aplicada,
   base integra, 0 etiquetas, 0 bloques, maestros v1. Validador visible desde la PC 69 en http://192.0.0.47:8081.
 - Respaldo local y externo con LastTaskResult 0; copias presentes en el 11.
-NO probado: Word e impresion reales, interfaz en XP, PyInstaller, build y prueba en XP.
+Prueba A (PC 69, Python 3.12 portable): word.py con Word 365 genera el PDF, 23 controles, ~6 s por etiqueta (8.7 s la primera).
+Build (2026-12-09, Windows Sandbox): Python 3.4.4 x86 + pip==19.1.1 + pypiwin32==219 (pywin32 221 no esta en PyPI)
++ pyinstaller==3.2.1 + pefile==2017.11.5. cliente/balgres.spec, modo carpeta, console=True. El .exe abre, llega a Word
+y al paso de imprimir. Sin VM XP: el primer arranque fue en produccion. Bloque 8000-8499 recibido; la 8000 quedo
+anulada por falta de SumatraPDF.exe.
+NO probado: impresion real con Sumatra e impresora, Word 2007 y fuentes Code39 en XP, tiempo por etiqueta en XP,
+las 79 pruebas bajo Python 3.4 (no se pego la salida), presencia de pythoncom34.dll y pywintypes34.dll en dist.
 
 ## Lecciones de la instalacion
 - Un servicio ejecuta el codigo que cargo al arrancar: tras un git pull que toque servidor/ o
