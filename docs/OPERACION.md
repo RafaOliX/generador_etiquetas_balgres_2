@@ -315,3 +315,47 @@ pendientes (no pierde nada). Nunca pegar el token en chats, correos ni en el rep
 - Hacer `nssm restart BalgresApi` sin detener antes el validador.
 - Guardar la credencial del 11 desde la cuenta Administrador (cmdkey es por usuario).
 - Tocar BalgresWeb, BalgresDocs, nginx ni las VMs de Odoo (nginx solo el dia del corte).
+
+## 15. Cambiar el numero de la secuencia
+
+| Caso | Que usar |
+|---|---|
+| Produccion: continuar desde un numero MAYOR | 15.1 (no borra nada) |
+| Solo hubo pruebas: volver a empezar en un numero | 15.2 (BORRA etiquetas y bloques) |
+| Produccion: volver a un numero menor | No se puede: habria duplicados |
+
+Antes, en los dos casos: cerrar el programa en TODAS las PC y hacer respaldo
+(`Start-ScheduledTask BalgresRespaldo`, resultado 0). Comandos en el 47, uno a uno,
+con las variables de la seccion 2. Cambiar 9000 por el numero deseado.
+
+### 15.1 Saltar hacia adelante
+```powershell
+& $py herramientas\reiniciar_secuencia.py $db 9000
+```
+
+### 15.2 Reiniciar borrando pruebas
+```powershell
+& $nssm stop BalgresValidador
+& $nssm stop BalgresApi
+& $py herramientas\reiniciar_secuencia.py $db 8000 --borrar-pruebas
+```
+Solo si termino en "Listo", apartar los PDF de prueba:
+```powershell
+$sello = Get-Date -Format yyyyMMdd_HHmm
+Rename-Item C:\Balgres\datos\pdf "pdf_pruebas_$sello"
+Rename-Item C:\Balgres\respaldo\pdf "pdf_pruebas_$sello"
+```
+Siempre volver a iniciar:
+```powershell
+& $nssm start BalgresApi
+& $nssm start BalgresValidador
+```
+Destruir las hojas de prueba: sus numeros se repetiran.
+
+### 15.3 En cada PC (despues de 15.1 o 15.2)
+La PC conserva los numeros de su bloque anterior. Para que tome uno nuevo, confirmar antes
+de cerrar que decia `pend 0` (en 15.2 no importa) y, en la carpeta del programa:
+
+    ren data data_anterior
+
+Abrir las PC una por una, con red. Cada una mostrara en "Siguiente" su numero nuevo.
