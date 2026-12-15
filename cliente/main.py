@@ -30,6 +30,10 @@ def main():
         impresor = ImpresorSumatra(cfg.sumatra, cfg.impresora)
         servicio = Servicio(almacen, generador, impresor, cfg.dir_pdf)
         root = tk.Tk()
+        try:
+            root.iconbitmap(default=os.path.join(cfg.base, "balgres.ico"))
+        except tk.TclError:
+            log.warning("No se pudo cargar el icono")
         App(root, almacen, servicio, sync)
         sync.iniciar()
         root.mainloop()

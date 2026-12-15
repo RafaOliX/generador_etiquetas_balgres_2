@@ -62,7 +62,7 @@ while ($true) {
     "8" {
       $n = Read-Host "Numero desde el que debe continuar (Enter cancela)"
       if ($n -match '^\d+$') {
-        if ((Read-Host "Saltar a $n? No se puede deshacer (s/n)") -eq "s") {
+        if ((Read-Host "Saltar a ${n}? No se puede deshacer (s/n)") -eq "s") {
           if (Respaldar) { & $py "$repo\herramientas\reiniciar_secuencia.py" C:\Balgres\datos\servidor.db $n }
         }
       }
