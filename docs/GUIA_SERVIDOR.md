@@ -13,5 +13,6 @@
 | El validador muestra un error | 4, despues 6 |
 | Antes de cualquier cambio | 5 |
 | Hice git push desde WSL | 7 |
+| Continuar la secuencia desde un numero mayor | 8 (despues, OPERACION.md 15.3 en cada PC) |
 
 Si algo no se resuelve: docs/OPERACION.md seccion 4. No borrar servidor.db.

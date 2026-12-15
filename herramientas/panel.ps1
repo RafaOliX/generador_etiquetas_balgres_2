@@ -33,6 +33,7 @@ while ($true) {
   Write-Host "5 Respaldar ahora"
   Write-Host "6 Reiniciar servicios"
   Write-Host "7 Actualizar codigo"
+  Write-Host "8 Saltar la secuencia a un numero mayor"
   Write-Host "0 Salir"
   switch (Read-Host "Opcion") {
     "1" { Diagnostico }
@@ -55,6 +56,14 @@ while ($true) {
           & $vpy -m pip install -q -r "$repo\validador\requirements.txt"
           Reiniciar
           Diagnostico
+        }
+      }
+    }
+    "8" {
+      $n = Read-Host "Numero desde el que debe continuar (Enter cancela)"
+      if ($n -match '^\d+$') {
+        if ((Read-Host "Saltar a $n? No se puede deshacer (s/n)") -eq "s") {
+          if (Respaldar) { & $py "$repo\herramientas\reiniciar_secuencia.py" C:\Balgres\datos\servidor.db $n }
         }
       }
     }
